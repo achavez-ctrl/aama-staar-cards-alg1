@@ -14,11 +14,15 @@ Open `http://127.0.0.1:8765`.
 
 ## Controls
 
-- **Randomize Slides** (on the slide or in the bar), or press `R` or `Space`: jump to a practice card. The cover is never chosen, and the card already on screen is not repeated.
+- Each practice card opens with the questions and choices only. The correct answers are not circled yet.
+- Click the slide, or press `Right`, `Down`, `Enter`, or `Space`, to reveal the next answer. The PowerPoint order is slope, then y-intercept, then equation. A second click finishes the wheel animation early. After all three answers are showing, the next click moves to the next slide.
+- `Left` or `Up` steps back through the reveals. At the start of a card, it returns to the previous slide with that slide’s answers already showing.
+- **Reveal Answer** shows the next circle. **Reset Card** hides the answers again. The bar shows `Reveal 0/3` through `Reveal 3/3`.
+- **Randomize Slides** (on the slide or in the bar), or press `R`: jump to a practice card with its answers hidden. The cover is never chosen, and the card already on screen is not repeated.
 - **No repeats** (on by default): the 20 cards are shuffled and shown once. The bar shows how many remain. After the last new card, the next random starts a fresh shuffle.
 - Turn **No repeats** off for a pure random card.
-- **Previous** / **Next** (`Left` / `Right`) walk the slides in order, including the cover. **Cover** or `Home` returns to slide 1.
+- **Cover** or `Home` returns to slide 1.
 - **Answer Key** opens the current card’s slope, y-intercept, and equation above the bar.
 - **Fullscreen** (`F`) and **Hide bar** clear the screen for a projector. After a few seconds with no pointer activity the bar hides on its own; move the pointer or tap **Show controls** to bring it back.
 
-Swipe left or right on a card to move to the next or previous slide.
+Swipe left or right on a card to advance or step back.

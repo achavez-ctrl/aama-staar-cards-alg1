@@ -68,11 +68,13 @@ button, p { font: inherit; }
 
 .slide {
   position: relative;
+  container-type: inline-size;
   width: min(100cqw, calc(100cqh * 4 / 3));
   aspect-ratio: 4 / 3;
   margin: 0;
   background: #fff;
   box-shadow: var(--shadow), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  cursor: pointer;
 }
 
 .slide-image {
@@ -84,6 +86,24 @@ button, p { font: inherit; }
   -webkit-user-drag: none;
   pointer-events: none;
 }
+
+.rings {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ring {
+  position: absolute;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: #e91e63;
+  border-width: calc(100cqw * 3.44 / 1100);
+  border-radius: 999px;
+  opacity: 0;
+}
+
+.ring.is-shown { opacity: 1; }
 
 .hotspot {
   position: absolute;
@@ -285,10 +305,15 @@ button, p { font: inherit; }
 .switch[aria-checked="true"] .knob { background: var(--blue); }
 .switch[aria-checked="true"] .knob::after { transform: translateX(16px); }
 
-.remain, .indicator {
+.remain, .indicator, .step {
   margin: 0;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.step {
+  color: #f3c1d4;
+  min-width: 6.5rem;
 }
 
 .remain { color: #d5e8fa; }

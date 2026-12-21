@@ -22,7 +22,8 @@
       <div class="fit">
         <figure class="slide">
           <img class="slide-image" alt="" width="1100" height="825">
-          <button type="button" class="hotspot" aria-label="Randomize Slides" aria-keyshortcuts="R Space"></button>
+          <div class="rings" aria-hidden="true"></div>
+          <button type="button" class="hotspot" aria-label="Randomize Slides" aria-keyshortcuts="R"></button>
         </figure>
       </div>
     </main>
@@ -47,12 +48,14 @@
 
     <footer class="dock">
       <div class="group">
-        <button type="button" id="prev" class="btn" aria-keyshortcuts="ArrowLeft" title="Previous (Left arrow)">Previous</button>
-        <button type="button" id="next" class="btn" aria-keyshortcuts="ArrowRight" title="Next (Right arrow)">Next</button>
+        <button type="button" id="prev" class="btn" aria-keyshortcuts="ArrowLeft" title="Previous step (Left arrow)">Previous</button>
+        <button type="button" id="next" class="btn" aria-keyshortcuts="ArrowRight" title="Next step (Right arrow)">Next</button>
         <button type="button" id="cover" class="btn" aria-keyshortcuts="Home" title="Cover slide (Home)">Cover</button>
       </div>
       <div class="group group-main">
-        <button type="button" id="randomize" class="btn btn-primary" aria-keyshortcuts="R Space" title="Random card (R or Space)">Randomize Slides</button>
+        <button type="button" id="randomize" class="btn btn-primary" aria-keyshortcuts="R" title="Random card (R)">Randomize Slides</button>
+        <button type="button" id="reveal-step" class="btn" title="Reveal the next answer">Reveal Answer</button>
+        <button type="button" id="reset-card" class="btn" title="Hide the answers on this card">Reset Card</button>
         <button type="button" id="norepeat" class="switch" role="switch" aria-checked="true" title="On: each of the 20 cards once, then a new shuffle. Off: any card except the one on screen.">
           <span class="knob" aria-hidden="true"></span>
           <span>No repeats</span>
@@ -61,6 +64,7 @@
       </div>
       <div class="group">
         <p id="indicator" class="indicator">Cover</p>
+        <p id="step" class="step">Reveal 0/0</p>
         <button type="button" id="answer" class="btn" aria-expanded="false" aria-controls="key">Answer Key</button>
         <button type="button" id="fullscreen" class="btn" aria-keyshortcuts="F" aria-pressed="false" title="Fullscreen (F)">Fullscreen</button>
         <button type="button" id="hide" class="btn" aria-pressed="false" title="Hide the controls for projector mode">Hide bar</button>

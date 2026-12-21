@@ -8,6 +8,20 @@ import {
   createSession,
   formatEquation,
 } from "../public/deck.js";
+import { REVEALS, revealsForSlide } from "../public/reveals.js";
+
+test("each card has three answer reveals inside the slide", () => {
+  assert.equal(REVEALS.length, 20);
+  assert.deepEqual(revealsForSlide(1), []);
+  for (let slide = 2; slide <= 21; slide += 1) {
+    const boxes = revealsForSlide(slide);
+    assert.equal(boxes.length, 3);
+    for (const [x, y, w, h] of boxes) {
+      assert.ok(x > 300 && y > 180 && x + w < 1100 && y + h < 760);
+      assert.ok(w > 60 && h > 40);
+    }
+  }
+});
 
 test("hotspot matches the measured button on the 1100×825 artwork", () => {
   assert.equal(ART.width, 1100);

@@ -1,7 +1,9 @@
 import { ART, HOTSPOT, SLIDE_COUNT, answerForCard, createSession } from "./deck.js";
+import { REVEAL_MS, REVEAL_STROKE, revealsForSlide } from "./reveals.js";
 
-const STORAGE_KEY = "linear-flashcards-v1";
+const STORAGE_KEY = "linear-flashcards-v2";
 const IDLE_MS = 4200;
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const session = createSession();
 session.start();
@@ -9,8 +11,10 @@ session.start();
 const app = document.querySelector(".app");
 const slideEl = document.querySelector(".slide");
 const image = document.querySelector(".slide-image");
+const ringsEl = document.querySelector(".rings");
 const hotspot = document.querySelector(".hotspot");
 const indicator = document.querySelector("#indicator");
+const stepLabel = document.querySelector("#step");
 const remain = document.querySelector("#remain");
 const live = document.querySelector("#live");
 const keyPanel = document.querySelector("#key");
@@ -27,6 +31,8 @@ const noRepeatButton = document.querySelector("#norepeat");
 const fullscreenButton = document.querySelector("#fullscreen");
 const hideButton = document.querySelector("#hide");
 const revealButton = document.querySelector("#reveal");
+const revealStepButton = document.querySelector("#reveal-step");
+const resetCardButton = document.querySelector("#reset-card");
 
 let answerOpen = false;
 let pinnedHidden = false;
@@ -35,6 +41,10 @@ let idleTimer = 0;
 let pointerOverDock = false;
 let reshuffleNote = "";
 let reshuffleTimer = 0;
+let step = 0;
+let playingIndex = -1;
+let playToken = 0;
+let builtForSlide = 0;
 
 hotspot.style.left = `${(HOTSPOT.x / ART.width) * 100}%`;
 hotspot.style.top = `${(HOTSPOT.y / ART.height) * 100}%`;
@@ -49,9 +59,19 @@ function cardNumber(slide) {
   return slide - 1;
 }
 
+function maxStep(slide = session.slide) {
+  return revealsForSlide(slide).length;
+}
+
 function indicatorText(slide = session.slide) {
   if (slide === 1) return "Cover";
   return `Card ${cardNumber(slide)} of 20`;
+}
+
+function stepText() {
+  const total = maxStep();
+  if (total === 0) return "Reveal 0/0";
+  return `Reveal ${step}/${total}`;
 }
 
 function remainText() {
@@ -88,6 +108,81 @@ function preload() {
   }
 }
 
+function clearMask(ring) {
+  ring.style.maskImage = "";
+  ring.style.webkitMaskImage = "";
+}
+
+function stopAnimation() {
+  playToken += 1;
+  playingIndex = -1;
+  for (const ring of ringsEl.querySelectorAll(".ring")) clearMask(ring);
+}
+
+function finishAnimation() {
+  if (playingIndex < 0) return;
+  const ring = ringsEl.querySelector(`[data-step="${playingIndex}"]`);
+  stopAnimation();
+  if (ring) {
+    ring.classList.add("is-shown");
+    clearMask(ring);
+  }
+}
+
+function playWheel(ring, index) {
+  const token = ++playToken;
+  playingIndex = index;
+  ring.classList.add("is-shown");
+  if (reduceMotion) {
+    playingIndex = -1;
+    clearMask(ring);
+    return;
+  }
+  const started = performance.now();
+  const tick = (now) => {
+    if (token !== playToken) return;
+    const t = Math.min(1, (now - started) / REVEAL_MS);
+    const sweep = `conic-gradient(from -90deg, #000 ${t * 360}deg, transparent 0)`;
+    ring.style.maskImage = sweep;
+    ring.style.webkitMaskImage = sweep;
+    if (t < 1) {
+      requestAnimationFrame(tick);
+      return;
+    }
+    playingIndex = -1;
+    clearMask(ring);
+  };
+  requestAnimationFrame(tick);
+}
+
+function buildRings() {
+  const reveals = revealsForSlide(session.slide);
+  ringsEl.replaceChildren();
+  const half = REVEAL_STROKE / 2;
+  reveals.forEach((box, index) => {
+    const [x, y, w, h] = box;
+    const ring = document.createElement("div");
+    ring.className = "ring";
+    ring.dataset.step = String(index);
+    ring.style.left = `${((x - half) / ART.width) * 100}%`;
+    ring.style.top = `${((y - half) / ART.height) * 100}%`;
+    ring.style.width = `${((w + REVEAL_STROKE) / ART.width) * 100}%`;
+    ring.style.height = `${((h + REVEAL_STROKE) / ART.height) * 100}%`;
+    ringsEl.append(ring);
+  });
+  builtForSlide = session.slide;
+}
+
+function renderRings() {
+  if (builtForSlide !== session.slide) buildRings();
+  const rings = [...ringsEl.querySelectorAll(".ring")];
+  rings.forEach((ring, index) => {
+    const shown = index < step;
+    ring.classList.toggle("is-shown", shown);
+    if (!shown || index !== playingIndex) clearMask(ring);
+  });
+}
+
 function renderAnswer() {
   const onCover = session.slide === 1;
   keyWhich.textContent = indicatorText();
@@ -120,14 +215,22 @@ function render() {
   }
   image.alt = slide === 1
     ? "Cover slide. Big idea: linear, quadratic, and exponential relationships."
-    : `Card ${cardNumber(slide)} of 20. Practice reading a linear function from a table.`;
+    : `Card ${cardNumber(slide)} of 20. Practice reading a linear function from a table. Answers appear one at a time.`;
   indicator.textContent = indicatorText(slide);
+  stepLabel.textContent = stepText();
+  stepLabel.hidden = slide === 1;
   remain.textContent = remainText();
   noRepeatButton.setAttribute("aria-checked", String(session.noRepeat));
   noRepeatButton.classList.toggle("is-off", !session.noRepeat);
+  const onCard = slide !== 1;
+  revealStepButton.hidden = !onCard;
+  resetCardButton.hidden = !onCard;
+  revealStepButton.disabled = onCard && step >= maxStep() && playingIndex < 0;
+  resetCardButton.disabled = onCard && step === 0 && playingIndex < 0;
   document.title = `${indicatorText(slide)} · Linear Flashcards`;
   answerButton.setAttribute("aria-expanded", String(answerOpen));
   keyPanel.hidden = !answerOpen;
+  renderRings();
   renderAnswer();
   renderChrome();
   const fullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
@@ -159,12 +262,24 @@ function showChromeFromActivity() {
 
 function goAnnouncement(extra) {
   const where = indicatorText();
+  const reveal = maxStep() ? ` ${stepText()}.` : "";
   const mode = session.noRepeat ? `${remainText()}.` : "Any card may repeat.";
-  announce(extra ? `${extra} ${where}. ${mode}` : `${where}. ${mode}`);
+  announce(extra ? `${extra} ${where}.${reveal} ${mode}` : `${where}.${reveal} ${mode}`);
+}
+
+function showSlide(slide, nextStep) {
+  stopAnimation();
+  session.go(slide);
+  step = nextStep;
+  render();
+  writeStorage();
+  goAnnouncement("");
 }
 
 function randomize() {
   const result = session.randomSlide();
+  stopAnimation();
+  step = 0;
   if (result.reshuffled) {
     reshuffleNote = "New shuffle";
     window.clearTimeout(reshuffleTimer);
@@ -178,18 +293,61 @@ function randomize() {
   goAnnouncement(result.reshuffled ? "New shuffle." : "");
 }
 
-function go(slide) {
-  session.go(slide);
-  render();
-  writeStorage();
-  goAnnouncement("");
+function advance() {
+  if (playingIndex >= 0) {
+    finishAnimation();
+    render();
+    return;
+  }
+  if (step < maxStep()) {
+    const index = step;
+    step += 1;
+    const ring = ringsEl.querySelector(`[data-step="${index}"]`);
+    render();
+    if (ring) playWheel(ring, index);
+    announce(`${stepText()}.`);
+    return;
+  }
+  const next = session.slide >= SLIDE_COUNT ? 1 : session.slide + 1;
+  showSlide(next, 0);
 }
 
-function step(delta) {
-  session.step(delta);
+function retreat() {
+  if (playingIndex >= 0) {
+    const index = playingIndex;
+    stopAnimation();
+    step = index;
+    render();
+    announce(`${stepText()}.`);
+    return;
+  }
+  if (step > 0) {
+    step -= 1;
+    render();
+    announce(`${stepText()}.`);
+    return;
+  }
+  const prev = session.slide <= 1 ? SLIDE_COUNT : session.slide - 1;
+  showSlide(prev, maxStep(prev));
+}
+
+function revealNextAnswer() {
+  if (session.slide === 1) return;
+  if (playingIndex >= 0) {
+    finishAnimation();
+    render();
+    return;
+  }
+  if (step >= maxStep()) return;
+  advance();
+}
+
+function resetCard() {
+  if (session.slide === 1) return;
+  stopAnimation();
+  step = 0;
   render();
-  writeStorage();
-  goAnnouncement("");
+  announce("Answers hidden.");
 }
 
 function setAnswer(open) {
@@ -239,10 +397,19 @@ async function toggleFullscreen() {
 }
 
 document.querySelector("#randomize").addEventListener("click", randomize);
-hotspot.addEventListener("click", randomize);
-document.querySelector("#prev").addEventListener("click", () => step(-1));
-document.querySelector("#next").addEventListener("click", () => step(1));
-document.querySelector("#cover").addEventListener("click", () => go(1));
+hotspot.addEventListener("click", (event) => {
+  event.stopPropagation();
+  randomize();
+});
+slideEl.addEventListener("click", (event) => {
+  if (event.target.closest(".hotspot")) return;
+  advance();
+});
+document.querySelector("#prev").addEventListener("click", retreat);
+document.querySelector("#next").addEventListener("click", advance);
+document.querySelector("#cover").addEventListener("click", () => showSlide(1, 0));
+revealStepButton.addEventListener("click", revealNextAnswer);
+resetCardButton.addEventListener("click", resetCard);
 answerButton.addEventListener("click", () => setAnswer(!answerOpen));
 document.querySelector("#key-close").addEventListener("click", () => setAnswer(false));
 noRepeatButton.addEventListener("click", () => setNoRepeat(!session.noRepeat));
@@ -261,21 +428,21 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (event.repeat) return;
-  if (event.key === "r" || event.key === "R" || event.key === " ") {
+  if (event.key === "r" || event.key === "R") {
     event.preventDefault();
     randomize();
-  } else if (event.key === "ArrowRight") {
+  } else if (event.key === " " || event.key === "Enter" || event.key === "ArrowRight" || event.key === "ArrowDown") {
     event.preventDefault();
-    step(1);
-  } else if (event.key === "ArrowLeft") {
+    advance();
+  } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
     event.preventDefault();
-    step(-1);
+    retreat();
   } else if (event.key === "f" || event.key === "F") {
     event.preventDefault();
     toggleFullscreen();
   } else if (event.key === "Home") {
     event.preventDefault();
-    go(1);
+    showSlide(1, 0);
   }
 });
 
@@ -315,7 +482,8 @@ slideEl.addEventListener("touchend", (event) => {
   const dy = touch.clientY - swipeStart.y;
   swipeStart = null;
   if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy)) return;
-  step(dx < 0 ? 1 : -1);
+  if (dx < 0) advance();
+  else retreat();
 }, { passive: true });
 
 const saved = readStorage();
@@ -323,6 +491,7 @@ if (saved) {
   session.importState(saved);
   pinnedHidden = Boolean(saved.pinnedHidden);
 }
+step = 0;
 render();
 writeStorage();
 preload();
