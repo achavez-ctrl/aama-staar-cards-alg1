@@ -9,13 +9,19 @@ import {
 } from "./decks.js";
 import {
   addCategoryToDeck,
+  approveRequest,
   categoriesForDeck,
   deckHasCategory,
   loadCategoryState,
+  pendingRequests,
+  pendingRequestsForDeck,
+  rejectRequest,
   removeCategoryFromDeck,
   saveCategoryState,
   setDeckCategory,
+  submitCategoryRequest,
 } from "./categories.js";
+import { isApprover, loadPreviewRole, savePreviewRole } from "./roles.js";
 import { enterPresenter, leavePresenter } from "./app.js";
 
 const library = document.querySelector("#library");
@@ -36,11 +42,36 @@ const categoryForm = document.querySelector("#category-form");
 const categoryInput = document.querySelector("#category-input");
 const categoryList = document.querySelector("#category-list");
 const categoryNote = document.querySelector("#category-note");
+const categoryTitle = document.querySelector("#category-title");
+const categoryExisting = document.querySelector("#category-existing");
+const categorySubmit = document.querySelector("#category-submit");
+const requestFields = document.querySelector("#request-fields");
+const requesterInput = document.querySelector("#requester-input");
+const requestNote = document.querySelector("#request-note");
+const requestsDialog = document.querySelector("#requests-dialog");
+const requestsList = document.querySelector("#requests-list");
+const requestsOpen = document.querySelector("#requests-open");
+const roleTeacher = document.querySelector("#role-teacher");
+const roleApprover = document.querySelector("#role-approver");
 
 let filters = emptyFilters();
 let sort = "title";
 let categoryState = loadCategoryState(localStorage);
 let managingDeckId = null;
+let previewRole = loadPreviewRole(sessionStorage);
+
+function approverMode() {
+  return isApprover({ previewRole });
+}
+
+function renderRoleChrome() {
+  const approver = approverMode();
+  roleTeacher.setAttribute("aria-pressed", String(!approver));
+  roleApprover.setAttribute("aria-pressed", String(approver));
+  const pending = pendingRequests(categoryState).length;
+  requestsOpen.hidden = !approver;
+  requestsOpen.textContent = `Category Requests (${pending})`;
+}
 
 const FACETS = [
   { key: "subjects", field: "subject", title: "Subject / Course", options: () => TAXONOMY.subjects.map((item) => ({ id: item.id, label: item.label })) },
@@ -253,7 +284,7 @@ function renderGrid(decks) {
     const manage = document.createElement("button");
     manage.type = "button";
     manage.className = "deck-category-btn";
-    manage.textContent = "+ Category";
+    manage.textContent = approverMode() ? "+ Category" : "Request Category";
     manage.addEventListener("click", (event) => {
       event.stopPropagation();
       openCategoryDialog(deck.id);
@@ -269,6 +300,7 @@ function renderLibrary() {
   const decks = filterDecks(catalogDecks(), filters, sort);
   const noun = decks.length === 1 ? "STAAR Card Deck" : "STAAR Card Decks";
   resultCount.textContent = `Showing ${decks.length} ${noun}`;
+  renderRoleChrome();
   renderFilters();
   renderPills();
   renderGrid(decks);
@@ -280,11 +312,115 @@ function renderLibrary() {
   if (managingDeckId) renderCategoryDialog();
 }
 
+function deckTitle(deckId) {
+  const deck = DECKS.find((item) => item.id === deckId);
+  return deck ? deck.title : deckId;
+}
+
+function formatWhen(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString();
+}
+
+function renderPendingRows(target, requests, withActions) {
+  for (const request of requests) {
+    const card = document.createElement("div");
+    card.className = "request-card";
+    const status = document.createElement("span");
+    status.className = "request-status";
+    status.textContent = "Pending";
+    const title = document.createElement("p");
+    title.textContent = `${request.categoryName} · ${deckTitle(request.deckId)}`;
+    const meta = document.createElement("p");
+    meta.textContent = `${request.requester} · ${formatWhen(request.createdAt)}`;
+    card.append(status, title, meta);
+    if (request.note) {
+      const note = document.createElement("p");
+      note.textContent = request.note;
+      card.append(note);
+    }
+    if (withActions) {
+      const actions = document.createElement("div");
+      actions.className = "request-actions";
+      const approve = document.createElement("button");
+      approve.type = "button";
+      approve.className = "library-btn library-btn-primary";
+      approve.textContent = "Approve";
+      approve.addEventListener("click", () => {
+        approveRequest(categoryState, request.id, "Approver");
+        persistCategories();
+        renderLibrary();
+        renderRequestsDialog();
+      });
+      const reject = document.createElement("button");
+      reject.type = "button";
+      reject.className = "library-btn";
+      reject.textContent = "Reject";
+      reject.addEventListener("click", () => {
+        rejectRequest(categoryState, request.id, "Approver");
+        persistCategories();
+        renderLibrary();
+        renderRequestsDialog();
+      });
+      actions.append(approve, reject);
+      card.append(actions);
+    }
+    target.append(card);
+  }
+}
+
+function renderRequestsDialog() {
+  requestsList.replaceChildren();
+  const pending = pendingRequests(categoryState);
+  if (pending.length === 0) {
+    const note = document.createElement("p");
+    note.className = "filter-empty";
+    note.textContent = "No pending category requests.";
+    requestsList.append(note);
+    return;
+  }
+  renderPendingRows(requestsList, pending, true);
+}
+
 function renderCategoryDialog() {
   const deck = DECKS.find((item) => item.id === managingDeckId);
   if (!deck) return;
+  const approver = approverMode();
+  categoryTitle.textContent = approver ? "Manage categories" : "Request a category";
+  categorySubmit.textContent = approver ? "Add" : "Submit request";
+  requestFields.hidden = approver;
   categoryDeckName.textContent = deck.title;
+  categoryExisting.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "Choose an approved category";
+  categoryExisting.append(placeholder);
+  for (const category of categoryState.categories) {
+    if (!approver && deckHasCategory(categoryState, deck.id, category.id)) continue;
+    const option = document.createElement("option");
+    option.value = category.name;
+    option.textContent = category.name;
+    categoryExisting.append(option);
+  }
   categoryList.replaceChildren();
+  const pending = pendingRequestsForDeck(categoryState, deck.id);
+  if (pending.length) {
+    const heading = document.createElement("p");
+    heading.className = "search-label";
+    heading.textContent = "Pending requests";
+    categoryList.append(heading);
+    renderPendingRows(categoryList, pending, false);
+  }
+  if (!approver) {
+    if (!pending.length) {
+      const note = document.createElement("p");
+      note.className = "filter-empty";
+      note.textContent = "No pending requests for this deck.";
+      categoryList.append(note);
+    }
+    return;
+  }
   if (categoryState.categories.length === 0) {
     const note = document.createElement("p");
     note.className = "filter-empty";
@@ -377,18 +513,65 @@ function route() {
 categoryForm.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!managingDeckId) return;
-  const result = addCategoryToDeck(categoryState, managingDeckId, categoryInput.value);
+  const rawName = categoryInput.value.trim() || categoryExisting.value;
+  if (approverMode()) {
+    const result = addCategoryToDeck(categoryState, managingDeckId, rawName);
+    if (!result.ok) {
+      categoryNote.textContent = "Type a category name first.";
+      return;
+    }
+    persistCategories();
+    categoryInput.value = "";
+    categoryExisting.value = "";
+    categoryNote.textContent = result.already
+      ? `${result.category.name} is already on this deck.`
+      : `Added ${result.category.name}.`;
+    renderLibrary();
+    categoryInput.focus();
+    return;
+  }
+  const result = submitCategoryRequest(categoryState, {
+    deckId: managingDeckId,
+    rawName,
+    requester: requesterInput.value,
+    note: requestNote.value,
+  });
   if (!result.ok) {
-    categoryNote.textContent = "Type a category name first.";
+    categoryNote.textContent = result.reason === "live"
+      ? `${result.categoryName} is already on this deck.`
+      : result.reason === "pending"
+        ? `${result.categoryName} is already pending for this deck.`
+        : "Type a category name first.";
     return;
   }
   persistCategories();
   categoryInput.value = "";
-  categoryNote.textContent = result.already
-    ? `${result.category.name} is already on this deck.`
-    : `Added ${result.category.name}.`;
+  categoryExisting.value = "";
+  requestNote.value = "";
+  categoryNote.textContent = `Request for ${result.request.categoryName} is pending.`;
   renderLibrary();
   categoryInput.focus();
+});
+
+function setPreviewRole(role) {
+  previewRole = role === "approver" ? "approver" : "teacher";
+  savePreviewRole(previewRole, sessionStorage);
+  closeCategoryDialog();
+  requestsDialog.hidden = true;
+  renderLibrary();
+}
+
+roleTeacher.addEventListener("click", () => setPreviewRole("teacher"));
+roleApprover.addEventListener("click", () => setPreviewRole("approver"));
+requestsOpen.addEventListener("click", () => {
+  renderRequestsDialog();
+  requestsDialog.hidden = false;
+});
+document.querySelector("#requests-close").addEventListener("click", () => {
+  requestsDialog.hidden = true;
+});
+requestsDialog.addEventListener("click", (event) => {
+  if (event.target === requestsDialog) requestsDialog.hidden = true;
 });
 
 document.querySelector("#category-close").addEventListener("click", closeCategoryDialog);
@@ -399,6 +582,9 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !categoryDialog.hidden) {
     event.preventDefault();
     closeCategoryDialog();
+  } else if (event.key === "Escape" && !requestsDialog.hidden) {
+    event.preventDefault();
+    requestsDialog.hidden = true;
   }
 });
 

@@ -11,7 +11,7 @@ export function categoryKey(name) {
 }
 
 export function emptyCategoryState() {
-  return { categories: [], assignments: {} };
+  return { categories: [], assignments: {}, requests: [] };
 }
 
 function cleanState(raw) {
@@ -33,6 +33,22 @@ function cleanState(raw) {
   for (const [deckId, list] of Object.entries(assignments)) {
     if (!Array.isArray(list)) continue;
     state.assignments[deckId] = [...new Set(list.filter((id) => ids.has(id)))];
+  }
+  const statuses = new Set(["pending", "approved", "rejected"]);
+  for (const item of Array.isArray(raw.requests) ? raw.requests : []) {
+    const categoryName = normalizeCategoryName(item && item.categoryName);
+    if (!item || !categoryName || !item.deckId || !statuses.has(item.status)) continue;
+    state.requests.push({
+      id: typeof item.id === "string" && item.id ? item.id : `req-${state.requests.length + 1}`,
+      deckId: String(item.deckId),
+      categoryName,
+      requester: normalizeCategoryName(item.requester) || "Teacher",
+      note: String(item.note || "").trim().slice(0, 200),
+      status: item.status,
+      createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
+      decidedAt: typeof item.decidedAt === "string" ? item.decidedAt : "",
+      decidedBy: typeof item.decidedBy === "string" ? item.decidedBy : "",
+    });
   }
   return state;
 }
@@ -109,4 +125,61 @@ export function setDeckCategory(state, deckId, categoryId, on) {
 
 export function removeCategoryFromDeck(state, deckId, categoryId) {
   setDeckCategory(state, deckId, categoryId, false);
+}
+
+export function pendingRequests(state) {
+  return state.requests.filter((item) => item.status === "pending");
+}
+
+export function pendingRequestsForDeck(state, deckId) {
+  return pendingRequests(state).filter((item) => item.deckId === deckId);
+}
+
+function newId(prefix) {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function submitCategoryRequest(state, { deckId, rawName, requester, note }) {
+  const categoryName = normalizeCategoryName(rawName);
+  if (!categoryName) return { ok: false, reason: "empty" };
+  const live = findCategoryByName(state, categoryName);
+  if (live && deckHasCategory(state, deckId, live.id)) {
+    return { ok: false, reason: "live", categoryName: live.name };
+  }
+  const duplicate = pendingRequestsForDeck(state, deckId).find(
+    (item) => categoryKey(item.categoryName) === categoryKey(categoryName),
+  );
+  if (duplicate) return { ok: false, reason: "pending", categoryName: duplicate.categoryName };
+  const request = {
+    id: newId("req"),
+    deckId,
+    categoryName: live ? live.name : categoryName,
+    requester: normalizeCategoryName(requester) || "Teacher",
+    note: String(note || "").trim().slice(0, 200),
+    status: "pending",
+    createdAt: new Date().toISOString(),
+    decidedAt: "",
+    decidedBy: "",
+  };
+  state.requests.push(request);
+  return { ok: true, request };
+}
+
+export function approveRequest(state, requestId, decidedBy = "Approver") {
+  const request = state.requests.find((item) => item.id === requestId && item.status === "pending");
+  if (!request) return { ok: false };
+  const result = addCategoryToDeck(state, request.deckId, request.categoryName);
+  request.status = "approved";
+  request.decidedAt = new Date().toISOString();
+  request.decidedBy = decidedBy;
+  return { ok: true, request, category: result.category };
+}
+
+export function rejectRequest(state, requestId, decidedBy = "Approver") {
+  const request = state.requests.find((item) => item.id === requestId && item.status === "pending");
+  if (!request) return { ok: false };
+  request.status = "rejected";
+  request.decidedAt = new Date().toISOString();
+  request.decidedBy = decidedBy;
+  return { ok: true, request };
 }

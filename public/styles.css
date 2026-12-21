@@ -79,6 +79,51 @@ button, p { font: inherit; }
   padding: 18px 22px 8px;
 }
 
+.library-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.role-preview {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #4d6478;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.role-preview .library-btn[aria-pressed="true"] {
+  background: #1b8ef2;
+  border-color: #1b8ef2;
+  color: white;
+}
+
+#category-submit { margin-top: 12px; }
+
+.request-card {
+  border-top: 1px solid #eef2f6;
+  padding: 10px 0;
+  display: grid;
+  gap: 4px;
+}
+
+.request-card p { margin: 0; }
+.request-actions { display: flex; gap: 8px; margin-top: 6px; }
+.request-status {
+  display: inline-block;
+  width: fit-content;
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: #fff4d8;
+  color: #7a5410;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
 .library-kicker {
   margin: 0;
   color: #0c5ea8;

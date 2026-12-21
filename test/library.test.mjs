@@ -9,13 +9,18 @@ import {
 } from "../public/decks.js";
 import {
   addCategoryToDeck,
+  approveRequest,
   categoriesForDeck,
   emptyCategoryState,
   findCategoryByName,
   loadCategoryState,
+  pendingRequests,
+  rejectRequest,
   removeCategoryFromDeck,
   saveCategoryState,
+  submitCategoryRequest,
 } from "../public/categories.js";
+import { isApprover } from "../public/roles.js";
 
 test("the library contains the real Algebra 1 deck and no placeholder decks", () => {
   assert.equal(DECKS.length, 1);
@@ -89,4 +94,37 @@ test("custom categories trim, ignore case, and filter the deck", () => {
   const loaded = loadCategoryState(memory);
   assert.equal(loaded.categories[0].name, "Benchmark Prep");
   assert.equal(categoriesForDeck(loaded, "alg1-linear-tables").length, 1);
+});
+
+test("a category request stays pending until an approver decides", () => {
+  const state = emptyCategoryState();
+  const submitted = submitCategoryRequest(state, {
+    deckId: "alg1-linear-tables",
+    rawName: "  Unit 4 Review ",
+    requester: "Ms. Lee",
+    note: "For Friday",
+  });
+  assert.equal(submitted.ok, true);
+  assert.equal(state.categories.length, 0);
+  assert.equal(pendingRequests(state).length, 1);
+  const again = submitCategoryRequest(state, {
+    deckId: "alg1-linear-tables",
+    rawName: "unit 4 review",
+  });
+  assert.equal(again.reason, "pending");
+
+  approveRequest(state, submitted.request.id, "Approver");
+  assert.equal(pendingRequests(state).length, 0);
+  assert.equal(categoriesForDeck(state, "alg1-linear-tables")[0].name, "Unit 4 Review");
+
+  const other = submitCategoryRequest(state, {
+    deckId: "alg1-linear-tables",
+    rawName: "Intervention",
+  });
+  rejectRequest(state, other.request.id, "Approver");
+  assert.equal(categoriesForDeck(state, "alg1-linear-tables").length, 1);
+  assert.equal(state.requests.find((item) => item.id === other.request.id).status, "rejected");
+
+  assert.equal(isApprover({ previewRole: "teacher" }), false);
+  assert.equal(isApprover({ previewRole: "approver" }), true);
 });
