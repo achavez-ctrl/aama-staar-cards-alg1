@@ -1,6 +1,12 @@
-# Linear Flashcards
+# STAAR Cards Library
 
-A classroom presentation for the Algebra 1 linear-functions deck: one cover slide and 20 practice cards. Slides stay at their native 4:3 size on a dark stage. The **Randomize Slides** button printed on each slide is live.
+A classroom library for AAMA STAAR Card slide shows. The catalog opens on a filterable tile grid. Launching a tile opens the 4:3 animated presenter for that deck. The first deck is Algebra 1 — Linear Functions from Tables, TEKS A.2(C): one cover slide and 20 practice cards.
+
+## Library
+
+- The left sidebar filters by subject and course, grade level, TEKS, readiness, reporting category, and resource type. Counts come from the deck manifest in `public/decks.js`.
+- Search and sort sit above the tile grid. **Clear Filters** resets the sidebar. If nothing matches, **Reset Filters** brings the deck back.
+- Click a tile, or **Launch Slide Show**, to open the presenter. **Back to Library**, or `Esc` when the browser is not in fullscreen, returns to the catalog.
 
 ## Run locally
 
@@ -26,3 +32,5 @@ Open `http://127.0.0.1:8765`.
 - **Fullscreen** (`F`) and **Hide bar** clear the screen for a projector. After a few seconds with no pointer activity the bar hides on its own; move the pointer or tap **Show controls** to bring it back.
 
 Swipe left or right on a card to advance or step back.
+
+Add another deck by appending it to `DECKS` in `public/decks.js` and listing any new filter values in `TAXONOMY`. The tile grid and sidebar counts follow that manifest.

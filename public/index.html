@@ -3,9 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
-  <meta name="description" content="Classroom whiteboard for Algebra 1 linear-function cards. Randomize the 20 practice cards without repeats, and open the answer key when you need it.">
-  <title>Linear Flashcards</title>
+  <meta name="description" content="AAMA STAAR Cards library. Filter decks and launch the Algebra 1 linear-functions slide show.">
+  <title>STAAR Cards Library</title>
   <meta property="og:title" content="Linear Flashcards">
   <meta property="og:image" content="/og.jpg">
   <meta property="og:image:type" content="image/jpeg">
@@ -16,7 +15,44 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app">
+  <div id="library" class="library">
+    <header class="library-top">
+      <div>
+        <p class="library-kicker">AAMA STAAR Cards</p>
+        <h1>Slide Show Library</h1>
+      </div>
+      <button type="button" id="filters-toggle" class="library-btn" aria-expanded="false" aria-controls="sidebar">Filters</button>
+    </header>
+    <div class="library-shell">
+      <aside id="sidebar" class="sidebar">
+        <label class="search-label" for="library-search">Search</label>
+        <input id="library-search" class="search" type="search" placeholder="Search decks" autocomplete="off">
+        <button type="button" id="clear-filters" class="library-btn library-btn-quiet">Clear Filters</button>
+        <div id="filter-groups"></div>
+      </aside>
+      <main class="catalog">
+        <div class="catalog-bar">
+          <p id="result-count" class="result-count">Showing 1 STAAR Card Deck</p>
+          <label class="sort-label">Sort
+            <select id="sort">
+              <option value="title">Title</option>
+              <option value="teks">TEKS</option>
+            </select>
+          </label>
+          <input id="header-search" class="search header-search" type="search" placeholder="Search" autocomplete="off" aria-label="Search decks">
+        </div>
+        <div id="filter-pills" class="pills" hidden></div>
+        <div id="deck-grid" class="deck-grid"></div>
+        <div id="empty-state" class="empty" hidden>
+          <p>No decks match these filters.</p>
+          <button type="button" id="reset-filters" class="library-btn library-btn-primary">Reset Filters</button>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="presenter" class="app" hidden>
+    <button type="button" id="back-library-top" class="back-top">← Back to Library</button>
     <h1 class="sr-only">Linear Flashcards</h1>
     <main class="stage">
       <div class="fit">
@@ -48,6 +84,7 @@
 
     <footer class="dock">
       <div class="group">
+        <button type="button" id="back-library" class="btn">← Back to Library</button>
         <button type="button" id="prev" class="btn" aria-keyshortcuts="ArrowLeft" title="Previous step (Left arrow)">Previous</button>
         <button type="button" id="next" class="btn" aria-keyshortcuts="ArrowRight" title="Next step (Right arrow)">Next</button>
         <button type="button" id="cover" class="btn" aria-keyshortcuts="Home" title="Cover slide (Home)">Cover</button>
@@ -73,6 +110,6 @@
     <button type="button" id="reveal" class="reveal" hidden>Show controls</button>
     <p id="live" class="sr-only" aria-live="polite"></p>
   </div>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="library.js"></script>
 </body>
 </html>

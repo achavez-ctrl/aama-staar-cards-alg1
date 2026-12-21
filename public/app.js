@@ -45,6 +45,7 @@ let step = 0;
 let playingIndex = -1;
 let playToken = 0;
 let builtForSlide = 0;
+let presenting = false;
 
 hotspot.style.left = `${(HOTSPOT.x / ART.width) * 100}%`;
 hotspot.style.top = `${(HOTSPOT.y / ART.height) * 100}%`;
@@ -246,7 +247,7 @@ function announce(message) {
 }
 
 function showChromeFromActivity() {
-  if (pinnedHidden) return;
+  if (!presenting || pinnedHidden) return;
   if (idleHidden) idleHidden = false;
   window.clearTimeout(idleTimer);
   renderChrome();
@@ -423,11 +424,18 @@ document.addEventListener("webkitfullscreenchange", render);
 window.addEventListener("keydown", (event) => {
   const tag = event.target && event.target.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (!presenting) return;
   if (event.key === "Escape") {
-    if (answerOpen) setAnswer(false);
+    if (answerOpen) {
+      setAnswer(false);
+      return;
+    }
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    window.dispatchEvent(new Event("library:back"));
     return;
   }
   if (event.repeat) return;
+  if (!presenting) return;
   if (event.key === "r" || event.key === "R") {
     event.preventDefault();
     randomize();
@@ -486,13 +494,33 @@ slideEl.addEventListener("touchend", (event) => {
   else retreat();
 }, { passive: true });
 
+export function enterPresenter() {
+  presenting = true;
+  stopAnimation();
+  session.go(1);
+  step = 0;
+  answerOpen = false;
+  idleHidden = false;
+  pinnedHidden = false;
+  render();
+  writeStorage();
+  preload();
+  showChromeFromActivity();
+}
+
+export function leavePresenter() {
+  presenting = false;
+  stopAnimation();
+  answerOpen = false;
+  idleHidden = false;
+  window.clearTimeout(idleTimer);
+  if (document.fullscreenElement && document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
 const saved = readStorage();
 if (saved) {
   session.importState(saved);
-  pinnedHidden = Boolean(saved.pinnedHidden);
+  session.go(1);
 }
-step = 0;
-render();
-writeStorage();
-preload();
-showChromeFromActivity();
