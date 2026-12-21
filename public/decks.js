@@ -63,6 +63,7 @@ export function emptyFilters() {
     teks: [],
     readiness: [],
     categories: [],
+    customCategories: [],
     resourceTypes: [],
   };
 }
@@ -77,6 +78,7 @@ function matchesQuery(deck, query) {
     deck.subject,
     deck.course,
     deck.grade,
+    ...(deck.customCategoryNames || []),
   ]
     .join(" ")
     .toLowerCase();
@@ -96,6 +98,10 @@ export function deckMatches(deck, filters, ignore) {
   if (ignore !== "teks" && !matchesList(filters.teks, deck.teks)) return false;
   if (ignore !== "readiness" && !matchesList(filters.readiness, deck.readiness)) return false;
   if (ignore !== "categories" && !matchesList(filters.categories, deck.category)) return false;
+  if (ignore !== "customCategories" && filters.customCategories.length) {
+    const owned = deck.customCategoryIds || [];
+    if (!filters.customCategories.some((id) => owned.includes(id))) return false;
+  }
   if (ignore !== "resourceTypes" && !matchesList(filters.resourceTypes, deck.resourceType)) return false;
   return true;
 }
@@ -125,6 +131,7 @@ export function activeFilterCount(filters) {
     filters.teks.length +
     filters.readiness.length +
     filters.categories.length +
+    filters.customCategories.length +
     filters.resourceTypes.length
   );
 }

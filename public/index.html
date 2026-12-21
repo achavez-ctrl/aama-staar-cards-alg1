@@ -49,6 +49,27 @@
         </div>
       </main>
     </div>
+    <div id="category-dialog" class="category-dialog" hidden>
+      <div class="category-panel" role="dialog" aria-modal="true" aria-labelledby="category-title">
+        <div class="category-head">
+          <div>
+            <p class="library-kicker">Categories</p>
+            <h2 id="category-title">Manage categories</h2>
+            <p id="category-deck-name" class="category-deck"></p>
+          </div>
+          <button type="button" id="category-close" class="library-btn">Close</button>
+        </div>
+        <form id="category-form" class="category-form">
+          <label class="search-label" for="category-input">New category</label>
+          <div class="category-add">
+            <input id="category-input" class="search" type="text" maxlength="40" placeholder="Unit 4 Review" autocomplete="off">
+            <button type="submit" class="library-btn library-btn-primary">Add</button>
+          </div>
+        </form>
+        <p id="category-note" class="category-note" aria-live="polite"></p>
+        <div id="category-list" class="category-list"></div>
+      </div>
+    </div>
   </div>
 
   <div id="presenter" class="app" hidden>

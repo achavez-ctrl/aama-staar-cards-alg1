@@ -6,6 +6,7 @@ A classroom library for AAMA STAAR Card slide shows. The catalog opens on a filt
 
 - The left sidebar filters by subject and course, grade level, TEKS, readiness, reporting category, and resource type. Counts come from the deck manifest in `public/decks.js`.
 - Search and sort sit above the tile grid. **Clear Filters** resets the sidebar. If nothing matches, **Reset Filters** brings the deck back.
+- **+ Category** on a tile opens a panel for that deck. Type a name and press Enter or Add. Names are trimmed, and a duplicate that differs only by capitalization reuses the existing category. Check or uncheck a category for that deck, or Remove it from the deck. Custom categories show on the tile and under **Custom Categories** in the sidebar, and they stay after a reload.
 - Click a tile, or **Launch Slide Show**, to open the presenter. **Back to Library**, or `Esc` when the browser is not in fullscreen, returns to the catalog.
 
 ## Run locally

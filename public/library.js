@@ -3,9 +3,19 @@ import {
   TAXONOMY,
   activeFilterCount,
   countFor,
+  deckMatches,
   emptyFilters,
   filterDecks,
 } from "./decks.js";
+import {
+  addCategoryToDeck,
+  categoriesForDeck,
+  deckHasCategory,
+  loadCategoryState,
+  removeCategoryFromDeck,
+  saveCategoryState,
+  setDeckCategory,
+} from "./categories.js";
 import { enterPresenter, leavePresenter } from "./app.js";
 
 const library = document.querySelector("#library");
@@ -20,13 +30,21 @@ const pills = document.querySelector("#filter-pills");
 const grid = document.querySelector("#deck-grid");
 const empty = document.querySelector("#empty-state");
 const filtersToggle = document.querySelector("#filters-toggle");
+const categoryDialog = document.querySelector("#category-dialog");
+const categoryDeckName = document.querySelector("#category-deck-name");
+const categoryForm = document.querySelector("#category-form");
+const categoryInput = document.querySelector("#category-input");
+const categoryList = document.querySelector("#category-list");
+const categoryNote = document.querySelector("#category-note");
 
 let filters = emptyFilters();
 let sort = "title";
+let categoryState = loadCategoryState(localStorage);
+let managingDeckId = null;
 
 const FACETS = [
   { key: "subjects", field: "subject", title: "Subject / Course", options: () => TAXONOMY.subjects.map((item) => ({ id: item.id, label: item.label })) },
-  { key: "courses", field: "course", title: "Course", options: () => TAXONOMY.subjects.flatMap((subject) => subject.courses.map((course) => ({ id: course.id, label: course.label, parent: subject.label }))) },
+  { key: "courses", field: "course", title: "Course", options: () => TAXONOMY.subjects.flatMap((subject) => subject.courses.map((course) => ({ id: course.id, label: course.label }))) },
   { key: "gradeBands", field: "gradeBand", title: "Grade Level", options: () => TAXONOMY.gradeBands.map((item) => ({ id: item.id, label: item.label })) },
   { key: "grades", field: "grade", title: "Grade", options: () => TAXONOMY.gradeBands.flatMap((band) => band.grades.map((grade) => ({ id: grade.id, label: grade.label }))) },
   { key: "teks", field: "teks", title: "TEKS Standard", options: () => TAXONOMY.teks },
@@ -35,9 +53,25 @@ const FACETS = [
   { key: "resourceTypes", field: "resourceType", title: "Resource Type", options: () => TAXONOMY.resourceTypes },
 ];
 
+function catalogDecks() {
+  return DECKS.map((deck) => {
+    const custom = categoriesForDeck(categoryState, deck.id);
+    return {
+      ...deck,
+      customCategoryIds: custom.map((item) => item.id),
+      customCategoryNames: custom.map((item) => item.name),
+    };
+  });
+}
+
 function labelFor(facet, id) {
   const option = facet.options().find((item) => item.id === id);
   return option ? option.label : id;
+}
+
+function customLabel(id) {
+  const category = categoryState.categories.find((item) => item.id === id);
+  return category ? category.name : id;
 }
 
 function setQuery(value) {
@@ -60,7 +94,28 @@ function clearFilters() {
   renderLibrary();
 }
 
+function persistCategories() {
+  saveCategoryState(categoryState, localStorage);
+}
+
+function renderFilterOption(section, checked, labelText, count, onChange) {
+  const label = document.createElement("label");
+  label.className = "filter-option";
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = checked;
+  input.addEventListener("change", onChange);
+  const text = document.createElement("span");
+  text.textContent = labelText;
+  const badge = document.createElement("span");
+  badge.className = "filter-count";
+  badge.textContent = String(count);
+  label.append(input, text, badge);
+  section.append(label);
+}
+
 function renderFilters() {
+  const decks = catalogDecks();
   filterGroups.replaceChildren();
   for (const facet of FACETS) {
     const section = document.createElement("section");
@@ -69,23 +124,42 @@ function renderFilters() {
     heading.textContent = facet.title;
     section.append(heading);
     for (const option of facet.options()) {
-      const count = countFor(DECKS, filters, facet.key, option.id, facet.field);
-      const label = document.createElement("label");
-      label.className = "filter-option";
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.checked = filters[facet.key].includes(option.id);
-      input.addEventListener("change", () => toggleValue(facet.key, option.id));
-      const text = document.createElement("span");
-      text.textContent = option.label;
-      const badge = document.createElement("span");
-      badge.className = "filter-count";
-      badge.textContent = String(count);
-      label.append(input, text, badge);
-      section.append(label);
+      const count = countFor(decks, filters, facet.key, option.id, facet.field);
+      renderFilterOption(
+        section,
+        filters[facet.key].includes(option.id),
+        option.label,
+        count,
+        () => toggleValue(facet.key, option.id),
+      );
     }
     filterGroups.append(section);
   }
+
+  const custom = document.createElement("section");
+  custom.className = "filter-group";
+  const heading = document.createElement("h2");
+  heading.textContent = "Custom Categories";
+  custom.append(heading);
+  if (categoryState.categories.length === 0) {
+    const note = document.createElement("p");
+    note.className = "filter-empty";
+    note.textContent = "Categories you add to a deck appear here.";
+    custom.append(note);
+  } else {
+    const probe = { ...filters, customCategories: [] };
+    for (const category of categoryState.categories) {
+      const count = decks.filter((deck) => deckMatches(deck, probe) && deck.customCategoryIds.includes(category.id)).length;
+      renderFilterOption(
+        custom,
+        filters.customCategories.includes(category.id),
+        category.name,
+        count,
+        () => toggleValue("customCategories", category.id),
+      );
+    }
+  }
+  filterGroups.append(custom);
 }
 
 function renderPills() {
@@ -106,6 +180,9 @@ function renderPills() {
       addPill(labelFor(facet, id), () => toggleValue(facet.key, id));
     }
   }
+  for (const id of filters.customCategories) {
+    addPill(customLabel(id), () => toggleValue("customCategories", id));
+  }
   pills.hidden = pills.childElementCount === 0;
 }
 
@@ -124,10 +201,13 @@ function gradeLabel(deck) {
 function renderGrid(decks) {
   grid.replaceChildren();
   for (const deck of decks) {
-    const tile = document.createElement("button");
-    tile.type = "button";
+    const tile = document.createElement("article");
     tile.className = "deck-tile";
-    tile.addEventListener("click", () => launch(deck.id));
+
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "deck-open";
+    open.addEventListener("click", () => launch(deck.id));
 
     const thumb = document.createElement("span");
     thumb.className = "deck-thumb";
@@ -160,13 +240,33 @@ function renderGrid(decks) {
       tags.append(chip);
     }
     body.append(teks, title, meta, tags);
-    tile.append(thumb, body);
+    open.append(thumb, body);
+
+    const custom = document.createElement("div");
+    custom.className = "deck-custom";
+    for (const name of deck.customCategoryNames) {
+      const pill = document.createElement("span");
+      pill.className = "deck-category-pill";
+      pill.textContent = name;
+      custom.append(pill);
+    }
+    const manage = document.createElement("button");
+    manage.type = "button";
+    manage.className = "deck-category-btn";
+    manage.textContent = "+ Category";
+    manage.addEventListener("click", (event) => {
+      event.stopPropagation();
+      openCategoryDialog(deck.id);
+    });
+    custom.append(manage);
+
+    tile.append(open, custom);
     grid.append(tile);
   }
 }
 
 function renderLibrary() {
-  const decks = filterDecks(DECKS, filters, sort);
+  const decks = filterDecks(catalogDecks(), filters, sort);
   const noun = decks.length === 1 ? "STAAR Card Deck" : "STAAR Card Decks";
   resultCount.textContent = `Showing ${decks.length} ${noun}`;
   renderFilters();
@@ -177,6 +277,69 @@ function renderLibrary() {
   filtersToggle.textContent = activeFilterCount(filters)
     ? `Filters (${activeFilterCount(filters)})`
     : "Filters";
+  if (managingDeckId) renderCategoryDialog();
+}
+
+function renderCategoryDialog() {
+  const deck = DECKS.find((item) => item.id === managingDeckId);
+  if (!deck) return;
+  categoryDeckName.textContent = deck.title;
+  categoryList.replaceChildren();
+  if (categoryState.categories.length === 0) {
+    const note = document.createElement("p");
+    note.className = "filter-empty";
+    note.textContent = "No custom categories yet. Add one above.";
+    categoryList.append(note);
+    return;
+  }
+  for (const category of categoryState.categories) {
+    const row = document.createElement("div");
+    row.className = "category-row";
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = deckHasCategory(categoryState, deck.id, category.id);
+    input.addEventListener("change", () => {
+      setDeckCategory(categoryState, deck.id, category.id, input.checked);
+      persistCategories();
+      if (filters.customCategories.includes(category.id) && !categoryState.categories.some((item) => item.id === category.id)) {
+        filters.customCategories = filters.customCategories.filter((id) => id !== category.id);
+      }
+      renderLibrary();
+    });
+    const text = document.createElement("span");
+    text.textContent = category.name;
+    label.append(input, text);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "library-btn";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => {
+      removeCategoryFromDeck(categoryState, deck.id, category.id);
+      persistCategories();
+      filters.customCategories = filters.customCategories.filter((id) =>
+        categoryState.categories.some((item) => item.id === id),
+      );
+      categoryNote.textContent = `Removed ${category.name} from this deck.`;
+      renderLibrary();
+    });
+    row.append(label, remove);
+    categoryList.append(row);
+  }
+}
+
+function openCategoryDialog(deckId) {
+  managingDeckId = deckId;
+  categoryInput.value = "";
+  categoryNote.textContent = "";
+  renderCategoryDialog();
+  categoryDialog.hidden = false;
+  categoryInput.focus();
+}
+
+function closeCategoryDialog() {
+  managingDeckId = null;
+  categoryDialog.hidden = true;
 }
 
 function showLibrary() {
@@ -194,6 +357,7 @@ function showLibrary() {
 function launch(deckId) {
   const deck = DECKS.find((item) => item.id === deckId);
   if (!deck) return;
+  closeCategoryDialog();
   library.hidden = true;
   presenter.hidden = false;
   document.body.classList.add("is-presenting");
@@ -209,6 +373,34 @@ function route() {
   }
   showLibrary();
 }
+
+categoryForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!managingDeckId) return;
+  const result = addCategoryToDeck(categoryState, managingDeckId, categoryInput.value);
+  if (!result.ok) {
+    categoryNote.textContent = "Type a category name first.";
+    return;
+  }
+  persistCategories();
+  categoryInput.value = "";
+  categoryNote.textContent = result.already
+    ? `${result.category.name} is already on this deck.`
+    : `Added ${result.category.name}.`;
+  renderLibrary();
+  categoryInput.focus();
+});
+
+document.querySelector("#category-close").addEventListener("click", closeCategoryDialog);
+categoryDialog.addEventListener("click", (event) => {
+  if (event.target === categoryDialog) closeCategoryDialog();
+});
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !categoryDialog.hidden) {
+    event.preventDefault();
+    closeCategoryDialog();
+  }
+});
 
 searchInput.addEventListener("input", () => setQuery(searchInput.value));
 headerSearch.addEventListener("input", () => setQuery(headerSearch.value));
