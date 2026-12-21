@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Classroom whiteboard for Algebra 1 linear-function cards. Randomize the 20 practice cards without repeats, and open the answer key when you need it.">
+  <title>Linear Flashcards</title>
+  <meta property="og:title" content="Linear Flashcards">
+  <meta property="og:image" content="/og.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311181f'/%3E%3Crect x='6' y='8' width='20' height='15' rx='2' fill='%23ffffff'/%3E%3Crect x='15' y='9.2' width='10' height='3.2' rx='1' fill='%231b8ef2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <h1 class="sr-only">Linear Flashcards</h1>
+    <main class="stage">
+      <div class="fit">
+        <figure class="slide">
+          <img class="slide-image" alt="" width="1100" height="825">
+          <button type="button" class="hotspot" aria-label="Randomize Slides" aria-keyshortcuts="R Space"></button>
+        </figure>
+      </div>
+    </main>
+
+    <section id="key" class="key" hidden>
+      <div class="key-head">
+        <div>
+          <p class="key-kicker">Answer Key</p>
+          <p id="key-which" class="key-which">Cover</p>
+        </div>
+        <button type="button" id="key-close" class="btn btn-quiet">Close</button>
+      </div>
+      <p id="key-note" class="key-note">The cover slide is the big idea. Choose a card to see its slope, y-intercept, and equation.</p>
+      <ol id="key-list" class="key-list">
+        <li><span class="part">a</span><span class="what">Slope</span><strong id="key-a" class="choice"></strong></li>
+        <li><span class="part">b</span><span class="what">Y-intercept</span><strong id="key-b" class="choice"></strong></li>
+        <li><span class="part">c</span><span class="what">Equation</span><strong id="key-c" class="choice"></strong></li>
+      </ol>
+      <p id="key-equation" class="key-equation"></p>
+      <p id="key-detail" class="key-detail"></p>
+    </section>
+
+    <footer class="dock">
+      <div class="group">
+        <button type="button" id="prev" class="btn" aria-keyshortcuts="ArrowLeft" title="Previous (Left arrow)">Previous</button>
+        <button type="button" id="next" class="btn" aria-keyshortcuts="ArrowRight" title="Next (Right arrow)">Next</button>
+        <button type="button" id="cover" class="btn" aria-keyshortcuts="Home" title="Cover slide (Home)">Cover</button>
+      </div>
+      <div class="group group-main">
+        <button type="button" id="randomize" class="btn btn-primary" aria-keyshortcuts="R Space" title="Random card (R or Space)">Randomize Slides</button>
+        <button type="button" id="norepeat" class="switch" role="switch" aria-checked="true" title="On: each of the 20 cards once, then a new shuffle. Off: any card except the one on screen.">
+          <span class="knob" aria-hidden="true"></span>
+          <span>No repeats</span>
+        </button>
+        <span id="remain" class="remain">20 remaining</span>
+      </div>
+      <div class="group">
+        <p id="indicator" class="indicator">Cover</p>
+        <button type="button" id="answer" class="btn" aria-expanded="false" aria-controls="key">Answer Key</button>
+        <button type="button" id="fullscreen" class="btn" aria-keyshortcuts="F" aria-pressed="false" title="Fullscreen (F)">Fullscreen</button>
+        <button type="button" id="hide" class="btn" aria-pressed="false" title="Hide the controls for projector mode">Hide bar</button>
+      </div>
+    </footer>
+    <button type="button" id="reveal" class="reveal" hidden>Show controls</button>
+    <p id="live" class="sr-only" aria-live="polite"></p>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
