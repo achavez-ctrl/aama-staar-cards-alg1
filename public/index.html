@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="AAMA STAAR Cards library. Filter decks and launch the Algebra 1 linear-functions slide show.">
+  <title>STAAR Cards Library</title>
+  <meta property="og:title" content="Linear Flashcards">
+  <meta property="og:image" content="/og.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311181f'/%3E%3Crect x='6' y='8' width='20' height='15' rx='2' fill='%23ffffff'/%3E%3Crect x='15' y='9.2' width='10' height='3.2' rx='1' fill='%231b8ef2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="library" class="library">
+    <header class="library-top">
+      <div>
+        <p class="library-kicker">AAMA STAAR Cards</p>
+        <h1>Slide Show Library</h1>
+      </div>
+      <div class="library-top-actions">
+        <div class="role-preview" role="group" aria-label="Role Preview">
+          <span>Role Preview</span>
+          <button type="button" id="role-teacher" class="library-btn" aria-pressed="true">Teacher</button>
+          <button type="button" id="role-approver" class="library-btn" aria-pressed="false">Approver</button>
+        </div>
+        <button type="button" id="requests-open" class="library-btn" hidden>Category Requests (0)</button>
+        <button type="button" id="filters-toggle" class="library-btn" aria-expanded="false" aria-controls="sidebar">Filters</button>
+      </div>
+    </header>
+    <div class="library-shell">
+      <aside id="sidebar" class="sidebar">
+        <label class="search-label" for="library-search">Search</label>
+        <input id="library-search" class="search" type="search" placeholder="Search decks" autocomplete="off">
+        <button type="button" id="clear-filters" class="library-btn library-btn-quiet">Clear Filters</button>
+        <div id="filter-groups"></div>
+      </aside>
+      <main class="catalog">
+        <div class="catalog-bar">
+          <p id="result-count" class="result-count">Showing 1 STAAR Card Deck</p>
+          <label class="sort-label">Sort
+            <select id="sort">
+              <option value="title">Title</option>
+              <option value="teks">TEKS</option>
+            </select>
+          </label>
+          <input id="header-search" class="search header-search" type="search" placeholder="Search" autocomplete="off" aria-label="Search decks">
+        </div>
+        <div id="filter-pills" class="pills" hidden></div>
+        <div id="deck-grid" class="deck-grid"></div>
+        <div id="empty-state" class="empty" hidden>
+          <p>No decks match these filters.</p>
+          <button type="button" id="reset-filters" class="library-btn library-btn-primary">Reset Filters</button>
+        </div>
+      </main>
+    </div>
+    <div id="category-dialog" class="category-dialog" hidden>
+      <div class="category-panel" role="dialog" aria-modal="true" aria-labelledby="category-title">
+        <div class="category-head">
+          <div>
+            <p class="library-kicker">Categories</p>
+            <h2 id="category-title">Request a category</h2>
+            <p id="category-deck-name" class="category-deck"></p>
+          </div>
+          <button type="button" id="category-close" class="library-btn">Close</button>
+        </div>
+        <form id="category-form" class="category-form">
+          <label class="search-label" for="category-existing">Existing category</label>
+          <select id="category-existing" class="search">
+            <option value="">Choose an approved category</option>
+          </select>
+          <label class="search-label" for="category-input">Or type a new category</label>
+          <input id="category-input" class="search" type="text" maxlength="40" placeholder="Unit 4 Review" autocomplete="off">
+          <div id="request-fields">
+            <label class="search-label" for="requester-input">Your name (optional)</label>
+            <input id="requester-input" class="search" type="text" maxlength="60" autocomplete="name">
+            <label class="search-label" for="request-note">Note (optional)</label>
+            <input id="request-note" class="search" type="text" maxlength="200" autocomplete="off">
+          </div>
+          <button type="submit" id="category-submit" class="library-btn library-btn-primary">Submit request</button>
+        </form>
+        <p id="category-note" class="category-note" aria-live="polite"></p>
+        <div id="category-list" class="category-list"></div>
+      </div>
+    </div>
+    <div id="requests-dialog" class="category-dialog" hidden>
+      <div class="category-panel" role="dialog" aria-modal="true" aria-labelledby="requests-title">
+        <div class="category-head">
+          <div>
+            <p class="library-kicker">Approvals</p>
+            <h2 id="requests-title">Category Requests</h2>
+          </div>
+          <button type="button" id="requests-close" class="library-btn">Close</button>
+        </div>
+        <div id="requests-list" class="category-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="presenter" class="app" hidden>
+    <button type="button" id="back-library-top" class="back-top">← Back to Library</button>
+    <h1 class="sr-only">Linear Flashcards</h1>
+    <main class="stage">
+      <div class="fit">
+        <figure class="slide">
+          <img class="slide-image" alt="" width="1100" height="825">
+          <div class="rings" aria-hidden="true"></div>
+          <div class="slide-actions"></div>
+          <div class="media-layer" hidden></div>
+          <button type="button" class="hotspot" aria-label="Randomize Slides" aria-keyshortcuts="R"></button>
+        </figure>
+      </div>
+    </main>
+
+    <section id="key" class="key" hidden>
+      <div class="key-head">
+        <div>
+          <p class="key-kicker">Answer Key</p>
+          <p id="key-which" class="key-which">Cover</p>
+        </div>
+        <button type="button" id="key-close" class="btn btn-quiet">Close</button>
+      </div>
+      <p id="key-note" class="key-note">The cover slide is the big idea. Choose a card to see its slope, y-intercept, and equation.</p>
+      <ol id="key-list" class="key-list">
+        <li><span class="part">a</span><span class="what">Slope</span><strong id="key-a" class="choice"></strong></li>
+        <li><span class="part">b</span><span class="what">Y-intercept</span><strong id="key-b" class="choice"></strong></li>
+        <li><span class="part">c</span><span class="what">Equation</span><strong id="key-c" class="choice"></strong></li>
+      </ol>
+      <p id="key-equation" class="key-equation"></p>
+      <p id="key-detail" class="key-detail"></p>
+    </section>
+
+    <footer class="dock">
+      <div class="group">
+        <button type="button" id="back-library" class="btn">← Back to Library</button>
+        <button type="button" id="prev" class="btn" aria-keyshortcuts="ArrowLeft" title="Previous step (Left arrow)">Previous</button>
+        <button type="button" id="next" class="btn" aria-keyshortcuts="ArrowRight" title="Next step (Right arrow)">Next</button>
+        <button type="button" id="cover" class="btn" aria-keyshortcuts="Home" title="Cover slide (Home)">Cover</button>
+      </div>
+      <div class="group group-main">
+        <button type="button" id="randomize" class="btn btn-primary" aria-keyshortcuts="R" title="Random card (R)">Randomize Slides</button>
+        <button type="button" id="reveal-step" class="btn" title="Reveal the next answer">Reveal Answer</button>
+        <button type="button" id="reset-card" class="btn" title="Hide the answers on this card">Reset Card</button>
+        <button type="button" id="norepeat" class="switch" role="switch" aria-checked="true" title="On: each of the 20 cards once, then a new shuffle. Off: any card except the one on screen.">
+          <span class="knob" aria-hidden="true"></span>
+          <span>No repeats</span>
+        </button>
+        <span id="remain" class="remain">20 remaining</span>
+      </div>
+      <div class="group">
+        <p id="indicator" class="indicator">Cover</p>
+        <p id="step" class="step">Reveal 0/0</p>
+        <button type="button" id="answer" class="btn" aria-expanded="false" aria-controls="key">Answer Key</button>
+        <button type="button" id="fullscreen" class="btn" aria-keyshortcuts="F" aria-pressed="false" title="Fullscreen (F)">Fullscreen</button>
+        <button type="button" id="hide" class="btn" aria-pressed="false" title="Hide the controls for projector mode">Hide bar</button>
+      </div>
+    </footer>
+    <button type="button" id="reveal" class="reveal" hidden>Show controls</button>
+    <p id="media-note" class="media-note" hidden></p>
+    <p id="live" class="sr-only" aria-live="polite"></p>
+  </div>
+  <script type="module" src="library.js"></script>
+</body>
+</html>
