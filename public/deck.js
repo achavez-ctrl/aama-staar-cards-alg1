@@ -81,35 +81,59 @@ export function answerForCard(cardNumber) {
   };
 }
 
-function shuffledCards(random, avoid, firstCard, lastCard) {
-  const cards = Array.from({ length: lastCard - firstCard + 1 }, (_, index) => index + firstCard);
+function shuffledCards(random, avoid, pool) {
+  const cards = pool.slice();
   for (let i = cards.length - 1; i > 0; i -= 1) {
     const j = indexFromRandom(random, i + 1);
     [cards[i], cards[j]] = [cards[j], cards[i]];
   }
-  if (avoid != null && cards[0] === avoid) {
+  if (avoid != null && cards.length > 1 && cards[0] === avoid) {
     const j = 1 + indexFromRandom(random, cards.length - 1);
     [cards[0], cards[j]] = [cards[j], cards[0]];
   }
   return cards;
 }
 
-function isFullDeck(deck, firstCard, lastCard) {
-  const count = lastCard - firstCard + 1;
-  if (!Array.isArray(deck) || deck.length !== count) return false;
+function isFullDeck(deck, pool) {
+  if (!Array.isArray(deck) || deck.length !== pool.length) return false;
   const seen = new Set(deck);
-  if (seen.size !== count) return false;
-  for (let slide = firstCard; slide <= lastCard; slide += 1) {
-    if (!seen.has(slide)) return false;
+  if (seen.size !== pool.length) return false;
+  return pool.every((slide) => seen.has(slide));
+}
+
+function uniqueSlides(values, slideCount) {
+  const seen = new Set();
+  const slides = [];
+  for (const value of values) {
+    const slide = Number(value);
+    if (!Number.isInteger(slide) || slide < 1 || slide > slideCount || seen.has(slide)) continue;
+    seen.add(slide);
+    slides.push(slide);
   }
-  return true;
+  return slides;
+}
+
+export function visibleSlideNumbers(slideCount, hiddenSlides = []) {
+  const hidden = new Set(hiddenSlides);
+  const slides = [];
+  for (let slide = 1; slide <= slideCount; slide += 1) {
+    if (!hidden.has(slide)) slides.push(slide);
+  }
+  return slides;
 }
 
 export function createSession(random = Math.random, options = {}) {
   const slideCount = options.slideCount || SLIDE_COUNT;
-  const firstCard = options.excludeCover === false ? 1 : 2;
-  const lastCard = slideCount;
-  let slide = 1;
+  const hiddenSlides = uniqueSlides(options.hiddenSlides || [], slideCount);
+  const visible = visibleSlideNumbers(slideCount, hiddenSlides);
+  const excludeCover = options.excludeCover !== false;
+  const requestedPool = Array.isArray(options.randomSlidePool)
+    ? uniqueSlides(options.randomSlidePool, slideCount).filter((slide) => visible.includes(slide))
+    : [];
+  const pool = requestedPool.length
+    ? requestedPool
+    : visible.filter((slide) => !(excludeCover && slide === 1));
+  let slide = visible[0] || 1;
   let noRepeat = true;
   let deck = [];
   let pos = 0;
@@ -119,18 +143,19 @@ export function createSession(random = Math.random, options = {}) {
   }
 
   function start() {
-    deck = shuffledCards(random, null, firstCard, lastCard);
+    deck = shuffledCards(random, null, pool);
     pos = 0;
   }
 
   function drawNoRepeat() {
     let reshuffled = false;
-    if (!isFullDeck(deck, firstCard, lastCard)) start();
+    if (!pool.length) return { slide, reshuffled: false };
+    if (!isFullDeck(deck, pool)) start();
 
     if (pos < deck.length && deck[pos] === slide) {
       const rest = deck.slice(pos);
       if (rest.length === 1) {
-        deck = shuffledCards(random, slide, firstCard, lastCard);
+        deck = shuffledCards(random, slide, pool);
         pos = 0;
         reshuffled = true;
       } else {
@@ -139,7 +164,7 @@ export function createSession(random = Math.random, options = {}) {
     }
 
     if (pos >= deck.length) {
-      deck = shuffledCards(random, slide >= firstCard ? slide : null, firstCard, lastCard);
+      deck = shuffledCards(random, pool.includes(slide) ? slide : null, pool);
       pos = 0;
       reshuffled = true;
     }
@@ -150,12 +175,17 @@ export function createSession(random = Math.random, options = {}) {
   }
 
   function drawPure() {
-    const pool = [];
-    for (let n = firstCard; n <= lastCard; n += 1) {
-      if (n !== slide) pool.push(n);
-    }
-    slide = pool[indexFromRandom(random, pool.length)];
+    const choices = pool.filter((item) => item !== slide);
+    const pickFrom = choices.length ? choices : pool;
+    if (!pickFrom.length) return { slide, reshuffled: false };
+    slide = pickFrom[indexFromRandom(random, pickFrom.length)];
     return { slide, reshuffled: false };
+  }
+
+  function nearestVisible(next) {
+    if (visible.includes(next)) return next;
+    const after = visible.find((item) => item > next);
+    return after || visible[visible.length - 1] || 1;
   }
 
   return {
@@ -172,13 +202,14 @@ export function createSession(random = Math.random, options = {}) {
     start,
     go(next) {
       const n = Number(next);
-      if (n >= 1 && n <= slideCount) slide = n;
+      if (n >= 1 && n <= slideCount) slide = nearestVisible(n);
     },
     step(delta) {
-      const n = slide + delta;
-      if (n < 1) slide = slideCount;
-      else if (n > slideCount) slide = 1;
-      else slide = n;
+      if (!visible.length) return;
+      const index = visible.indexOf(slide);
+      const from = index < 0 ? 0 : index;
+      const next = (from + delta + visible.length * 8) % visible.length;
+      slide = visible[next];
     },
     randomSlide() {
       return noRepeat ? drawNoRepeat() : drawPure();
@@ -190,8 +221,8 @@ export function createSession(random = Math.random, options = {}) {
       if (!saved || typeof saved !== "object") return false;
       const nextSlide = Number(saved.slide);
       const nextPos = Number(saved.pos);
-      if (nextSlide < 1 || nextSlide > slideCount) return false;
-      if (!isFullDeck(saved.deck, firstCard, lastCard)) return false;
+      if (!visible.includes(nextSlide)) return false;
+      if (!isFullDeck(saved.deck, pool)) return false;
       if (!Number.isInteger(nextPos) || nextPos < 0 || nextPos > saved.deck.length) return false;
       slide = nextSlide;
       noRepeat = saved.noRepeat !== false;
@@ -200,7 +231,7 @@ export function createSession(random = Math.random, options = {}) {
       return true;
     },
     debugDeck() {
-      return { deck: deck.slice(), pos };
+      return { deck: deck.slice(), pos, pool: pool.slice(), visible: visible.slice() };
     },
   };
 }

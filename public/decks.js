@@ -113,7 +113,7 @@ export function filterDecks(decks, filters, sort = "title") {
   const matched = decks.filter((deck) => deckMatches(deck, filters));
   const sorted = matched.slice();
   if (sort === "teks") {
-    sorted.sort((a, b) => a.teks.localeCompare(b.teks) || a.title.localeCompare(b.title));
+    sorted.sort((a, b) => String(a.teks || "").localeCompare(String(b.teks || "")) || a.title.localeCompare(b.title));
   } else {
     sorted.sort((a, b) => a.title.localeCompare(b.title));
   }

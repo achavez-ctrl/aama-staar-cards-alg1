@@ -130,6 +130,34 @@ test("previous and next walk the 21 slides and wrap", () => {
   assert.equal(session.slide, 1);
 });
 
+test("hidden slides are skipped by next, previous, and Randomize Slides", () => {
+  const session = createSession(() => 0, {
+    slideCount: 6,
+    hiddenSlides: [3, 5],
+    randomSlidePool: [2, 3, 4, 5, 6],
+  });
+  session.go(1);
+  session.step(1);
+  assert.equal(session.slide, 2);
+  session.step(1);
+  assert.equal(session.slide, 4);
+  session.step(1);
+  assert.equal(session.slide, 6);
+  session.step(1);
+  assert.equal(session.slide, 1);
+  session.step(-1);
+  assert.equal(session.slide, 6);
+  session.go(3);
+  assert.equal(session.slide, 4);
+  const seen = new Set();
+  for (let i = 0; i < 12; i += 1) {
+    const draw = session.randomSlide();
+    assert.ok([2, 4, 6].includes(draw.slide));
+    seen.add(draw.slide);
+  }
+  assert.deepEqual([...seen].sort((a, b) => a - b), [2, 4, 6]);
+});
+
 test("saved state restores the unused portion of a shuffle", () => {
   const session = createSession(() => 0.3);
   session.start();

@@ -275,13 +275,14 @@ function renderGrid(decks) {
     body.className = "deck-body";
     const teks = document.createElement("span");
     teks.className = "deck-teks";
-    teks.textContent = `TEKS ${deck.teks}`;
+    teks.textContent = deck.teks ? `TEKS ${deck.teks}` : "STAAR Cards";
+    teks.hidden = !deck.teks;
     const title = document.createElement("span");
     title.className = "deck-title";
     title.textContent = deck.title;
     const meta = document.createElement("span");
     meta.className = "deck-meta";
-    meta.textContent = `${deck.cardCount} Cards · ${deck.teksLabel}`;
+    meta.textContent = deck.teks ? `${deck.cardCount} Cards · TEKS ${deck.teks}` : `${deck.cardCount} Cards`;
     const tags = document.createElement("span");
     tags.className = "deck-tags";
     for (const tag of [subjectLabel(deck), gradeLabel(deck), "STAAR Cards"]) {
@@ -554,7 +555,10 @@ async function loadCatalog() {
   const checks = await Promise.all(catalog.decks.map(async (deck) => {
     const cover = await fetch(`${ASSET_ROOT}/${deck.cover}`, { method: "HEAD" });
     const data = await fetch(`${ASSET_ROOT}/${deck.dataUrl}`, { method: "HEAD" });
-    return { ...deck, coverReady: cover.ok, assetsReady: cover.ok && data.ok };
+    const pack = deck.packUrl
+      ? await fetch(`${ASSET_ROOT}/${deck.packUrl}`, { method: "HEAD" })
+      : { ok: true };
+    return { ...deck, coverReady: cover.ok, assetsReady: cover.ok && data.ok && pack.ok };
   }));
   DECKS = checks;
 }

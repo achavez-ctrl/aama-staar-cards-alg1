@@ -1,4 +1,5 @@
 import { answerForCard, createSession } from "./deck.js";
+import { isWebp, rangeKey, sliceRange } from "./pack.js";
 
 const ASSET_ROOT = "/__cursor/assets";
 const REVEAL_MS = 700;
@@ -17,6 +18,8 @@ const slideEl = document.querySelector(".slide");
 const image = document.querySelector(".slide-image");
 const ringsEl = document.querySelector(".rings");
 const hotspot = document.querySelector(".hotspot");
+const actionsEl = document.querySelector(".slide-actions");
+const mediaNote = document.querySelector("#media-note");
 const indicator = document.querySelector("#indicator");
 const stepLabel = document.querySelector("#step");
 const remain = document.querySelector("#remain");
@@ -50,27 +53,81 @@ let playingIndex = -1;
 let playToken = 0;
 let builtForSlide = 0;
 let presenting = false;
+let packBuffer = null;
+let objectUrls = [];
+const urlCache = new Map();
 
 function assetUrl(path) {
   return `${ASSET_ROOT}/${path}`;
 }
 
+function revokeDeckUrls() {
+  for (const url of objectUrls) URL.revokeObjectURL(url);
+  objectUrls = [];
+  urlCache.clear();
+  packBuffer = null;
+}
+
+function packedDeck() {
+  return Boolean(currentDeck && currentDeck.packFormat === "concat-webp-v1" && packBuffer);
+}
+
+function rangeUrl(range) {
+  const key = rangeKey(range);
+  if (urlCache.has(key)) return urlCache.get(key);
+  const slice = sliceRange(packBuffer, range);
+  if (!isWebp(slice)) throw new Error("Pack range is not a WebP image");
+  const url = URL.createObjectURL(new Blob([slice], { type: "image/webp" }));
+  urlCache.set(key, url);
+  objectUrls.push(url);
+  return url;
+}
+
 function slideRecord(number = session.slide) {
   if (!currentDeck) return null;
-  return currentDeck.slides[number - 1] || null;
+  return currentDeck.slides.find((item) => item.slide === number) || currentDeck.slides[number - 1] || null;
+}
+
+function slideUsesFinal(number) {
+  const record = slideRecord(number);
+  return Boolean(record && step > 0 && number === session.slide && step >= record.stepCount);
 }
 
 function slideFile(number) {
   const record = slideRecord(number);
   if (!record || !currentDeck) return "";
-  const image = step > 0 && number === session.slide && step >= record.stepCount
-    ? record.finalImage
-    : record.baseImage;
+  const final = slideUsesFinal(number);
+  if (packedDeck()) {
+    return rangeUrl(final ? record.finalRange : record.baseRange);
+  }
+  const image = final ? record.finalImage : record.baseImage;
   return assetUrl(`decks/${currentDeck.id}/${image}`);
 }
 
+function finalImageUrl(record) {
+  if (!record || !currentDeck) return "";
+  if (packedDeck()) return rangeUrl(record.finalRange);
+  return assetUrl(`decks/${currentDeck.id}/${record.finalImage}`);
+}
+
+function hiddenSlideNumbers() {
+  if (!currentDeck) return [];
+  if (Array.isArray(currentDeck.hiddenSlides) && currentDeck.hiddenSlides.length) {
+    return currentDeck.hiddenSlides;
+  }
+  return currentDeck.slides.filter((item) => item.hidden).map((item) => item.slide);
+}
+
+function visibleSlides() {
+  if (!currentDeck) return [1];
+  const hidden = new Set(hiddenSlideNumbers());
+  return currentDeck.slides.filter((item) => !hidden.has(item.slide) && !item.hidden).map((item) => item.slide);
+}
+
 function cardNumber(slide) {
-  return slide - 1;
+  const cards = visibleSlides().filter((item) => item !== 1);
+  const index = cards.indexOf(slide);
+  return index >= 0 ? index + 1 : Math.max(1, slide - 1);
 }
 
 function maxStep(slide = session.slide) {
@@ -96,7 +153,7 @@ function applyDeckChrome() {
 function indicatorText(slide = session.slide) {
   if (!currentDeck) return "Deck";
   if (slide === 1) return "Cover";
-  const cards = currentDeck.cardCount || Math.max(0, currentDeck.slideCount - 1);
+  const cards = visibleSlides().filter((item) => item !== 1).length || currentDeck.cardCount || Math.max(0, currentDeck.slideCount - 1);
   return `Card ${cardNumber(slide)} of ${cards}`;
 }
 
@@ -135,11 +192,16 @@ function writeStorage() {
 
 function preload() {
   if (!currentDeck) return;
-  for (const record of currentDeck.slides) {
-    const preloadImage = new Image();
-    preloadImage.src = assetUrl(`decks/${currentDeck.id}/${record.baseImage}`);
-    const finalImage = new Image();
-    finalImage.src = assetUrl(`decks/${currentDeck.id}/${record.finalImage}`);
+  try {
+    for (const record of currentDeck.slides) {
+      if (record.hidden) continue;
+      const preloadImage = new Image();
+      preloadImage.src = packedDeck() ? rangeUrl(record.baseRange) : assetUrl(`decks/${currentDeck.id}/${record.baseImage}`);
+      const finalImage = new Image();
+      finalImage.src = finalImageUrl(record);
+    }
+  } catch {
+    image.alt = "A slide image in this deck could not be read from the pack.";
   }
 }
 
@@ -208,7 +270,7 @@ function buildRings() {
       ring.style.top = `${((y - pad) / art.height) * 100}%`;
       ring.style.width = `${((w + pad * 2) / art.width) * 100}%`;
       ring.style.height = `${((h + pad * 2) / art.height) * 100}%`;
-      ring.style.backgroundImage = `url("${assetUrl(`decks/${currentDeck.id}/${record.finalImage}`)}")`;
+      ring.style.backgroundImage = `url("${finalImageUrl(record)}")`;
       ring.style.backgroundSize = `${(art.width / (w + pad * 2)) * 100}% ${(art.height / (h + pad * 2)) * 100}%`;
       ring.style.backgroundPosition = `${((x - pad) / (art.width - (w + pad * 2))) * 100}% ${((y - pad) / (art.height - (h + pad * 2))) * 100}%`;
       ringsEl.append(ring);
@@ -262,7 +324,12 @@ function renderChrome() {
 
 function render() {
   const slide = session.slide;
-  const src = slideFile(slide);
+  let src = "";
+  try {
+    src = slideFile(slide);
+  } catch {
+    src = "";
+  }
   const slideKey = `${currentDeck ? currentDeck.id : ""}:${slide}:${step >= maxStep(slide) && maxStep(slide) > 0 ? "final" : "base"}`;
   if (image.dataset.slide !== slideKey) {
     image.dataset.slide = slideKey;
@@ -272,8 +339,9 @@ function render() {
     image.alt = "This slide image was not included in the prepared deck files.";
   };
   image.alt = slide === 1
-    ? "Cover slide. Big idea: linear, quadratic, and exponential relationships."
-    : `Card ${cardNumber(slide)} of 20. Practice reading a linear function from a table. Answers appear one at a time.`;
+    ? `${currentDeck ? currentDeck.title : "Cover"} cover slide.`
+    : `Card ${cardNumber(slide)}. Answers appear one at a time.`;
+  renderActions();
   indicator.textContent = indicatorText(slide);
   stepLabel.textContent = stepText();
   stepLabel.hidden = slide === 1;
@@ -285,7 +353,7 @@ function render() {
   resetCardButton.hidden = !onCard;
   revealStepButton.disabled = onCard && step >= maxStep() && playingIndex < 0;
   resetCardButton.disabled = onCard && step === 0 && playingIndex < 0;
-  document.title = `${indicatorText(slide)} · Linear Flashcards`;
+  document.title = `${indicatorText(slide)} · ${currentDeck ? currentDeck.title : "STAAR Cards"}`;
   answerButton.setAttribute("aria-expanded", String(answerOpen));
   keyPanel.hidden = !answerOpen;
   renderRings();
@@ -366,9 +434,8 @@ function advance() {
     announce(`${stepText()}.`);
     return;
   }
-  const slideCount = currentDeck ? currentDeck.slideCount : 1;
-  const next = session.slide >= slideCount ? 1 : session.slide + 1;
-  showSlide(next, 0);
+  session.step(1);
+  showSlide(session.slide, 0);
 }
 
 function retreat() {
@@ -386,9 +453,8 @@ function retreat() {
     announce(`${stepText()}.`);
     return;
   }
-  const slideCount = currentDeck ? currentDeck.slideCount : 1;
-  const prev = session.slide <= 1 ? slideCount : session.slide - 1;
-  showSlide(prev, maxStep(prev));
+  session.step(-1);
+  showSlide(session.slide, maxStep(session.slide));
 }
 
 function revealNextAnswer() {
@@ -462,7 +528,7 @@ hotspot.addEventListener("click", (event) => {
   randomize();
 });
 slideEl.addEventListener("click", (event) => {
-  if (event.target.closest(".hotspot")) return;
+  if (event.target.closest(".hotspot, .slide-action")) return;
   advance();
 });
 document.querySelector("#prev").addEventListener("click", retreat);
@@ -535,7 +601,7 @@ window.addEventListener("pointerdown", showChromeFromActivity);
 
 let swipeStart = null;
 slideEl.addEventListener("touchstart", (event) => {
-  if (event.target.closest(".hotspot")) {
+  if (event.target.closest(".hotspot, .slide-action")) {
     swipeStart = null;
     return;
   }
@@ -553,27 +619,138 @@ slideEl.addEventListener("touchend", (event) => {
   else retreat();
 }, { passive: true });
 
+function actionApplies(action, slide) {
+  if (!action) return false;
+  if (action.scope === "master" || action.slide == null) return true;
+  return Number(action.slide) === slide;
+}
+
+function placeAction(button, bbox, art) {
+  button.style.left = `${(bbox.x / art.width) * 100}%`;
+  button.style.top = `${(bbox.y / art.height) * 100}%`;
+  button.style.width = `${(bbox.width / art.width) * 100}%`;
+  button.style.height = `${(bbox.height / art.height) * 100}%`;
+}
+
+function renderActions() {
+  if (!actionsEl) return;
+  actionsEl.replaceChildren();
+  if (!currentDeck) return;
+  const art = currentDeck.art || { width: 1100, height: 825 };
+  const actions = Array.isArray(currentDeck.actions) ? currentDeck.actions : [];
+  let randomButtons = 0;
+  for (const action of actions) {
+    if (!actionApplies(action, session.slide) || !action.bbox) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "slide-action";
+    placeAction(button, action.bbox, art);
+    if (action.action === "randomSlide") {
+      randomButtons += 1;
+      button.classList.add("hotspot");
+      button.setAttribute("aria-label", action.text || "Randomize Slides");
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        randomize();
+      });
+    } else if (action.url) {
+      button.classList.add("link-action");
+      button.setAttribute("aria-label", action.text || "Open link");
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        window.open(action.url, "_blank", "noopener,noreferrer");
+      });
+    } else if (action.action === "media") {
+      button.classList.add("media-action");
+      button.setAttribute("aria-label", action.text || "Play media");
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        playMedia(action);
+      });
+    } else {
+      continue;
+    }
+    actionsEl.append(button);
+  }
+  const showFallback = randomButtons === 0 && Boolean(currentDeck.hotspot && currentDeck.macros && currentDeck.macros.randomSlide);
+  hotspot.hidden = !showFallback;
+}
+
+function playMedia(action) {
+  const source = action.mediaUrl || action.src || action.file;
+  if (!source) {
+    if (mediaNote) {
+      mediaNote.hidden = false;
+      mediaNote.textContent = "This slide has a media click, and the media file is not in the prepared bundle.";
+    }
+    announce("Media for this click is not in the prepared bundle.");
+    return;
+  }
+  const media = document.createElement(String(source).match(/\.(mp4|webm|mov)$/i) ? "video" : "audio");
+  media.src = assetUrl(source);
+  media.controls = true;
+  media.autoplay = true;
+  media.className = "slide-media";
+  actionsEl.append(media);
+  media.play().catch(() => {});
+}
+
+async function loadDeckRecord(deckId) {
+  const packed = await fetch(assetUrl(`decks/${deckId}.json`));
+  if (packed.ok) return packed.json();
+  const legacy = await fetch(assetUrl(`decks/${deckId}/deck.json`));
+  if (!legacy.ok) return null;
+  return legacy.json();
+}
+
 export async function enterPresenter(deckId) {
   presenting = true;
   stopAnimation();
+  revokeDeckUrls();
   deckReady = false;
-  const response = await fetch(assetUrl(`decks/${deckId}/deck.json`));
-  if (!response.ok) {
+  if (mediaNote) {
+    mediaNote.hidden = true;
+    mediaNote.textContent = "";
+  }
+  const record = await loadDeckRecord(deckId);
+  if (!record) {
     currentDeck = null;
     image.alt = "Slides for this deck are not loaded yet.";
     image.removeAttribute("src");
     indicator.textContent = "Slides not loaded";
     return;
   }
-  currentDeck = await response.json();
+  currentDeck = record;
+  if (currentDeck.packUrl || currentDeck.packFormat === "concat-webp-v1") {
+    const packResponse = await fetch(assetUrl(currentDeck.packUrl || `decks/${deckId}.pack`));
+    if (!packResponse.ok) {
+      currentDeck = null;
+      image.alt = "Slides for this deck are not loaded yet.";
+      image.removeAttribute("src");
+      indicator.textContent = "Slides not loaded";
+      return;
+    }
+    packBuffer = await packResponse.arrayBuffer();
+    if (currentDeck.packBytes && packBuffer.byteLength !== currentDeck.packBytes) {
+      currentDeck = null;
+      packBuffer = null;
+      image.alt = "This deck pack did not match its recorded size.";
+      image.removeAttribute("src");
+      indicator.textContent = "Slides not loaded";
+      return;
+    }
+  }
   deckReady = true;
+  const hiddenSlides = hiddenSlideNumbers();
   session = createSession(Math.random, {
     slideCount: currentDeck.slideCount,
     excludeCover: !currentDeck.macros || currentDeck.macros.excludeCover !== false,
+    hiddenSlides,
+    randomSlidePool: currentDeck.macros && currentDeck.macros.randomSlidePool,
   });
   session.start();
   applyDeckChrome();
-  session.go(1);
+  session.go(visibleSlides()[0] || 1);
   step = 0;
   answerOpen = false;
   idleHidden = false;
@@ -588,9 +765,15 @@ export async function enterPresenter(deckId) {
 export function leavePresenter() {
   presenting = false;
   stopAnimation();
+  revokeDeckUrls();
   answerOpen = false;
   idleHidden = false;
   window.clearTimeout(idleTimer);
+  if (actionsEl) actionsEl.replaceChildren();
+  if (mediaNote) {
+    mediaNote.hidden = true;
+    mediaNote.textContent = "";
+  }
   if (document.fullscreenElement && document.exitFullscreen) {
     document.exitFullscreen().catch(() => {});
   }
