@@ -20,6 +20,7 @@ const ringsEl = document.querySelector(".rings");
 const hotspot = document.querySelector(".hotspot");
 const actionsEl = document.querySelector(".slide-actions");
 const mediaNote = document.querySelector("#media-note");
+const mediaLayer = document.querySelector(".media-layer");
 const indicator = document.querySelector("#indicator");
 const stepLabel = document.querySelector("#step");
 const remain = document.querySelector("#remain");
@@ -53,6 +54,8 @@ let playingIndex = -1;
 let playToken = 0;
 let builtForSlide = 0;
 let presenting = false;
+let mediaCues = { decks: {} };
+let activeMedia = null;
 let packBuffer = null;
 let objectUrls = [];
 const urlCache = new Map();
@@ -400,6 +403,7 @@ function goAnnouncement(extra) {
 
 function showSlide(slide, nextStep) {
   stopAnimation();
+  stopMedia();
   session.go(slide);
   step = nextStep;
   render();
@@ -407,9 +411,97 @@ function showSlide(slide, nextStep) {
   goAnnouncement("");
 }
 
+function deckMedia() {
+  if (!currentDeck) return null;
+  return mediaCues.decks[currentDeck.id] || null;
+}
+
+function stopMedia() {
+  if (activeMedia) {
+    activeMedia.pause();
+    activeMedia.removeAttribute("src");
+    activeMedia.load();
+    activeMedia = null;
+  }
+  if (mediaLayer) {
+    mediaLayer.replaceChildren();
+    mediaLayer.hidden = true;
+  }
+}
+
+function playSource(source, bbox) {
+  if (!source || !mediaLayer) return;
+  stopMedia();
+  const video = /\.(mp4|webm|mov)$/i.test(source);
+  const media = document.createElement(video ? "video" : "audio");
+  media.className = "slide-media";
+  media.src = assetUrl(source);
+  media.controls = video;
+  media.playsInline = true;
+  media.autoplay = true;
+  if (video && bbox && currentDeck) {
+    const art = currentDeck.art || { width: 1100, height: 825 };
+    media.style.left = `${(bbox.x / art.width) * 100}%`;
+    media.style.top = `${(bbox.y / art.height) * 100}%`;
+    media.style.width = `${(bbox.width / art.width) * 100}%`;
+    media.style.height = `${(bbox.height / art.height) * 100}%`;
+  } else if (video) {
+    media.style.left = "8%";
+    media.style.top = "12%";
+    media.style.width = "84%";
+    media.style.height = "76%";
+  }
+  mediaLayer.hidden = false;
+  mediaLayer.append(media);
+  activeMedia = media;
+  media.play().catch(() => {
+    if (mediaNote) {
+      mediaNote.hidden = false;
+      mediaNote.textContent = "The browser blocked media playback. Click the media again.";
+    }
+  });
+  if (mediaNote) {
+    mediaNote.hidden = true;
+    mediaNote.textContent = "";
+  }
+}
+
+function slideVideo() {
+  const cues = deckMedia();
+  if (!cues || !cues.slides) return null;
+  return cues.slides[String(session.slide)] || null;
+}
+
+function mediaActionForSlide() {
+  if (!currentDeck) return null;
+  return (currentDeck.actions || []).find((action) => action.action === "media" && actionApplies(action, session.slide) && action.slide);
+}
+
+function playSlideVideo() {
+  const source = slideVideo();
+  if (!source) return false;
+  const action = mediaActionForSlide();
+  playSource(source, action && action.bbox);
+  return true;
+}
+
+function playMasterAudio() {
+  const cues = deckMedia();
+  if (!cues || !cues.masterAudio) return false;
+  playSource(cues.masterAudio);
+  return true;
+}
+
+function stepHasMediaCall(stepIndex) {
+  const record = slideRecord();
+  const stepInfo = record && record.steps && record.steps[stepIndex];
+  return Boolean(stepInfo && (stepInfo.targets || []).some((target) => target.presetClass === "mediacall"));
+}
+
 function randomize() {
   const result = session.randomSlide();
   stopAnimation();
+  stopMedia();
   step = 0;
   if (result.reshuffled) {
     reshuffleNote = "New shuffle";
@@ -420,6 +512,8 @@ function randomize() {
     }, 1400);
   }
   render();
+  const cues = deckMedia();
+  if (cues && cues.playAudioOnRandomize) playMasterAudio();
   writeStorage();
   goAnnouncement(result.reshuffled ? "New shuffle." : "");
 }
@@ -436,6 +530,7 @@ function advance() {
     const ring = ringsEl.querySelector(`[data-step="${index}"]`);
     render();
     if (ring) playWheel(ring, index);
+    if (stepHasMediaCall(index)) playSlideVideo();
     announce(`${stepText()}.`);
     return;
   }
@@ -444,6 +539,7 @@ function advance() {
 }
 
 function retreat() {
+  stopMedia();
   if (playingIndex >= 0) {
     const index = playingIndex;
     stopAnimation();
@@ -631,6 +727,15 @@ function actionApplies(action, slide) {
 }
 
 function placeAction(button, bbox, art) {
+  const offSlide = bbox.x + bbox.width < 8 || bbox.y + bbox.height < 8 || bbox.x > art.width - 8 || bbox.y > art.height - 8;
+  if (offSlide && button.classList.contains("media-action")) {
+    button.style.left = "12px";
+    button.style.top = "12px";
+    button.style.width = "42px";
+    button.style.height = "42px";
+    button.textContent = "♪";
+    return;
+  }
   button.style.left = `${(bbox.x / art.width) * 100}%`;
   button.style.top = `${(bbox.y / art.height) * 100}%`;
   button.style.width = `${(bbox.width / art.width) * 100}%`;
@@ -644,12 +749,12 @@ function renderActions() {
   const art = currentDeck.art || { width: 1100, height: 825 };
   const actions = Array.isArray(currentDeck.actions) ? currentDeck.actions : [];
   let randomButtons = 0;
+  let soundButtons = 0;
   for (const action of actions) {
     if (!actionApplies(action, session.slide) || !action.bbox) continue;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "slide-action";
-    placeAction(button, action.bbox, art);
     if (action.action === "randomSlide") {
       randomButtons += 1;
       button.classList.add("hotspot");
@@ -666,15 +771,27 @@ function renderActions() {
         window.open(action.url, "_blank", "noopener,noreferrer");
       });
     } else if (action.action === "media") {
+      if (!action.slide && soundButtons > 0) continue;
       button.classList.add("media-action");
-      button.setAttribute("aria-label", action.text || "Play media");
+      const cues = deckMedia();
+      const source = action.slide && cues && cues.slides
+        ? cues.slides[String(action.slide)]
+        : cues && cues.masterAudio;
+      button.dataset.media = source || "";
+      button.setAttribute("aria-label", action.slide ? "Play video" : "Play sound");
+      if (!action.slide) {
+        soundButtons += 1;
+        button.classList.add("slide-sound");
+      }
       button.addEventListener("click", (event) => {
         event.stopPropagation();
-        playMedia(action);
+        if (action.slide) playSlideVideo();
+        else playMasterAudio();
       });
     } else {
       continue;
     }
+    placeAction(button, action.bbox, art);
     actionsEl.append(button);
   }
   const showFallback = randomButtons === 0 && Boolean(currentDeck.hotspot && currentDeck.macros && currentDeck.macros.randomSlide);
@@ -682,22 +799,8 @@ function renderActions() {
 }
 
 function playMedia(action) {
-  const source = action.mediaUrl || action.src || action.file;
-  if (!source) {
-    if (mediaNote) {
-      mediaNote.hidden = false;
-      mediaNote.textContent = "This slide has a media click, and the media file is not in the prepared bundle.";
-    }
-    announce("Media for this click is not in the prepared bundle.");
-    return;
-  }
-  const media = document.createElement(String(source).match(/\.(mp4|webm|mov)$/i) ? "video" : "audio");
-  media.src = assetUrl(source);
-  media.controls = true;
-  media.autoplay = true;
-  media.className = "slide-media";
-  actionsEl.append(media);
-  media.play().catch(() => {});
+  if (action && action.slide) playSlideVideo();
+  else playMasterAudio();
 }
 
 async function loadDeckRecord(deckId) {
@@ -708,10 +811,23 @@ async function loadDeckRecord(deckId) {
   return legacy.json();
 }
 
+async function loadMediaCues() {
+  if (mediaCues.loaded) return;
+  try {
+    const response = await fetch("media-cues.json");
+    if (response.ok) mediaCues = await response.json();
+  } catch {
+    mediaCues = { decks: {} };
+  }
+  mediaCues.loaded = true;
+}
+
 export async function enterPresenter(deckId) {
   presenting = true;
   stopAnimation();
+  stopMedia();
   revokeDeckUrls();
+  await loadMediaCues();
   deckReady = false;
   if (mediaNote) {
     mediaNote.hidden = true;
@@ -770,6 +886,7 @@ export async function enterPresenter(deckId) {
 export function leavePresenter() {
   presenting = false;
   stopAnimation();
+  stopMedia();
   revokeDeckUrls();
   answerOpen = false;
   idleHidden = false;

@@ -1,0 +1,230 @@
+{
+  "decks": {
+    "english-1-asc-eng-1-ecr-hook-identify": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "english-1-asc-english-1-staar-vocab-quiz": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "english-1-asc-english-1-staar-vocab-teach": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-rla-asc-g3-rla-staar-vocab-quiz": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-rla-asc-g3-rla-staar-vocab-teach": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "k-rla-asc-k-2-a-x-mclass-segment-2-sounds": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g6-math-asc-6-11-ordered-pairs": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g6-math-asc-6-2-b-absolute-value": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g6-math-asc-6-3-d-add-subtract-multiply-integers": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g6-math-asc-6-4-e-percents-to-decimials": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g6-math-asc-6-8-a-triangle-angle-sum": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g8-math-asc-8-2-d-desmos-order-real-numbers": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g8-math-asc-8-4-c-8-5-i-desmos-linear-equation": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true,
+      "slides": {
+        "2": "media/5ce7cb311fcba59b.mp4"
+      }
+    },
+    "g8-math-asc-8-7-cd-desmos-pythagorean-formula": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g8-math-asc-8-8-c-desmos-equation-solving": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "algebra-1-asc-a1-desmos-multi-variable-equivalent-expresssions-2": {
+      "slides": {
+        "2": "media/ec215ed4b5ebf69a.mp4"
+      }
+    },
+    "algebra-1-asc-a1-10-e-desmos-identify-quadratic-factor-1": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "algebra-1-asc-a1-12-b-desmos-evaluate-functions-2": {
+      "slides": {
+        "2": "media/527e2acea8a58397.mp4"
+      }
+    },
+    "algebra-1-asc-a1-2-a-12-c-desmos-one-variable-equivalent-expressions-1": {
+      "slides": {
+        "1": "media/a6bb8e2d313d14ad.mp4"
+      }
+    },
+    "algebra-1-asc-a1-2-c-desmos-linear-equations-2": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true,
+      "slides": {
+        "2": "media/5ce7cb311fcba59b.mp4",
+        "11": "media/8332d57c54e172a5.mp4",
+        "12": "media/bb5aebe24709fc78.mp4",
+        "13": "media/00cbdc98cab62426.mp4",
+        "14": "media/d2d95605fc527bce.mp4",
+        "15": "media/857be91c7bfafdc9.mp4",
+        "16": "media/49828c83ec0db73f.mp4",
+        "17": "media/f487a4e5ba61aa91.mp4",
+        "19": "media/106f8dd698fabe0e.mp4",
+        "20": "media/4b2e8c1833421ceb.mp4",
+        "22": "media/72531ab36cd057ad.mp4",
+        "23": "media/6a164cc2f02debe6.mp4",
+        "25": "media/653e49915c43cc72.mp4"
+      }
+    },
+    "algebra-1-asc-a1-5-a-desmos-equation-solving-1": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "algebra-1-asc-a1-7-a-desmos-quadratic-zeros": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "algebra-1-asc-a1-7-c-desmos-parent-functions-2": {
+      "slides": {
+        "2": "media/c148d70f1ee6a446.mp4"
+      }
+    },
+    "algebra-1-asc-algebra1-staar-vocab-quiz": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "algebra-1-asc-algebra1-staar-vocab-teach": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "algebra-1-asc-desmos-mixed-set-2-algebra-1": {
+      "slides": {
+        "2": "media/8332d57c54e172a5.mp4",
+        "3": "media/bb5aebe24709fc78.mp4",
+        "4": "media/00cbdc98cab62426.mp4",
+        "5": "media/d2d95605fc527bce.mp4",
+        "6": "media/857be91c7bfafdc9.mp4",
+        "7": "media/49828c83ec0db73f.mp4",
+        "8": "media/f487a4e5ba61aa91.mp4",
+        "10": "media/106f8dd698fabe0e.mp4",
+        "11": "media/4b2e8c1833421ceb.mp4",
+        "13": "media/72531ab36cd057ad.mp4",
+        "14": "media/6a164cc2f02debe6.mp4",
+        "16": "media/653e49915c43cc72.mp4"
+      }
+    },
+    "algebra-1-asc-domain-and-range": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "algebra-1-asc-relation-versus-function": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g1-math-1-3-d-add-3-digits": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g1-math-1-3-d-addition-missing-addend": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g1-math-1-3-d-addition-to-10": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g1-math-1-3-d-subtraction": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-5-a-two-step-multiplication-arrays": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-division-facts-all": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-10s-only": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-11s-only": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-12s-only": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-2s-only": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-3s-only": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-4s-only": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-5s-only": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-6s-only": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-7-8-9-only": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-7s-only": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-8s-only": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-9s-only": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-all-missing-factor": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    },
+    "g3-math-asc-3-4-f-multiplication-facts-to-12-all": {
+      "masterAudio": "media/f64e18752bd9edd6.wav",
+      "playAudioOnRandomize": true
+    }
+  }
+}
