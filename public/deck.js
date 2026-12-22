@@ -81,8 +81,8 @@ export function answerForCard(cardNumber) {
   };
 }
 
-function shuffledCards(random, avoid) {
-  const cards = Array.from({ length: CARD_COUNT }, (_, index) => index + 2);
+function shuffledCards(random, avoid, firstCard, lastCard) {
+  const cards = Array.from({ length: lastCard - firstCard + 1 }, (_, index) => index + firstCard);
   for (let i = cards.length - 1; i > 0; i -= 1) {
     const j = indexFromRandom(random, i + 1);
     [cards[i], cards[j]] = [cards[j], cards[i]];
@@ -94,17 +94,21 @@ function shuffledCards(random, avoid) {
   return cards;
 }
 
-function isFullDeck(deck) {
-  if (!Array.isArray(deck) || deck.length !== CARD_COUNT) return false;
+function isFullDeck(deck, firstCard, lastCard) {
+  const count = lastCard - firstCard + 1;
+  if (!Array.isArray(deck) || deck.length !== count) return false;
   const seen = new Set(deck);
-  if (seen.size !== CARD_COUNT) return false;
-  for (let slide = 2; slide <= SLIDE_COUNT; slide += 1) {
+  if (seen.size !== count) return false;
+  for (let slide = firstCard; slide <= lastCard; slide += 1) {
     if (!seen.has(slide)) return false;
   }
   return true;
 }
 
-export function createSession(random = Math.random) {
+export function createSession(random = Math.random, options = {}) {
+  const slideCount = options.slideCount || SLIDE_COUNT;
+  const firstCard = options.excludeCover === false ? 1 : 2;
+  const lastCard = slideCount;
   let slide = 1;
   let noRepeat = true;
   let deck = [];
@@ -115,18 +119,18 @@ export function createSession(random = Math.random) {
   }
 
   function start() {
-    deck = shuffledCards(random, null);
+    deck = shuffledCards(random, null, firstCard, lastCard);
     pos = 0;
   }
 
   function drawNoRepeat() {
     let reshuffled = false;
-    if (!isFullDeck(deck)) start();
+    if (!isFullDeck(deck, firstCard, lastCard)) start();
 
     if (pos < deck.length && deck[pos] === slide) {
       const rest = deck.slice(pos);
       if (rest.length === 1) {
-        deck = shuffledCards(random, slide);
+        deck = shuffledCards(random, slide, firstCard, lastCard);
         pos = 0;
         reshuffled = true;
       } else {
@@ -135,7 +139,7 @@ export function createSession(random = Math.random) {
     }
 
     if (pos >= deck.length) {
-      deck = shuffledCards(random, slide > 1 ? slide : null);
+      deck = shuffledCards(random, slide >= firstCard ? slide : null, firstCard, lastCard);
       pos = 0;
       reshuffled = true;
     }
@@ -147,7 +151,7 @@ export function createSession(random = Math.random) {
 
   function drawPure() {
     const pool = [];
-    for (let n = 2; n <= SLIDE_COUNT; n += 1) {
+    for (let n = firstCard; n <= lastCard; n += 1) {
       if (n !== slide) pool.push(n);
     }
     slide = pool[indexFromRandom(random, pool.length)];
@@ -168,12 +172,12 @@ export function createSession(random = Math.random) {
     start,
     go(next) {
       const n = Number(next);
-      if (n >= 1 && n <= SLIDE_COUNT) slide = n;
+      if (n >= 1 && n <= slideCount) slide = n;
     },
     step(delta) {
       const n = slide + delta;
-      if (n < 1) slide = SLIDE_COUNT;
-      else if (n > SLIDE_COUNT) slide = 1;
+      if (n < 1) slide = slideCount;
+      else if (n > slideCount) slide = 1;
       else slide = n;
     },
     randomSlide() {
@@ -186,8 +190,8 @@ export function createSession(random = Math.random) {
       if (!saved || typeof saved !== "object") return false;
       const nextSlide = Number(saved.slide);
       const nextPos = Number(saved.pos);
-      if (nextSlide < 1 || nextSlide > SLIDE_COUNT) return false;
-      if (!isFullDeck(saved.deck)) return false;
+      if (nextSlide < 1 || nextSlide > slideCount) return false;
+      if (!isFullDeck(saved.deck, firstCard, lastCard)) return false;
       if (!Number.isInteger(nextPos) || nextPos < 0 || nextPos > saved.deck.length) return false;
       slide = nextSlide;
       noRepeat = saved.noRepeat !== false;

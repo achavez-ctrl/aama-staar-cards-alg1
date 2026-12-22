@@ -97,7 +97,10 @@ export function deckMatches(deck, filters, ignore) {
   if (ignore !== "grades" && !matchesList(filters.grades, deck.grade)) return false;
   if (ignore !== "teks" && !matchesList(filters.teks, deck.teks)) return false;
   if (ignore !== "readiness" && !matchesList(filters.readiness, deck.readiness)) return false;
-  if (ignore !== "categories" && !matchesList(filters.categories, deck.category)) return false;
+  if (ignore !== "categories" && filters.categories.length) {
+    const labels = deck.categories || (deck.category ? [deck.category] : []);
+    if (!filters.categories.some((id) => labels.includes(id) || id === deck.category)) return false;
+  }
   if (ignore !== "customCategories" && filters.customCategories.length) {
     const owned = deck.customCategoryIds || [];
     if (!filters.customCategories.some((id) => owned.includes(id))) return false;

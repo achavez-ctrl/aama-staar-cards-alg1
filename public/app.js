@@ -1,12 +1,16 @@
-import { ART, HOTSPOT, SLIDE_COUNT, answerForCard, createSession } from "./deck.js";
-import { REVEAL_MS, REVEAL_STROKE, revealsForSlide } from "./reveals.js";
+import { answerForCard, createSession } from "./deck.js";
+
+const ASSET_ROOT = "/__cursor/assets";
+const REVEAL_MS = 700;
 
 const STORAGE_KEY = "linear-flashcards-v2";
 const IDLE_MS = 4200;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const session = createSession();
+let session = createSession();
 session.start();
+let currentDeck = null;
+let deckReady = false;
 
 const app = document.querySelector(".app");
 const slideEl = document.querySelector(".slide");
@@ -47,13 +51,22 @@ let playToken = 0;
 let builtForSlide = 0;
 let presenting = false;
 
-hotspot.style.left = `${(HOTSPOT.x / ART.width) * 100}%`;
-hotspot.style.top = `${(HOTSPOT.y / ART.height) * 100}%`;
-hotspot.style.width = `${(HOTSPOT.width / ART.width) * 100}%`;
-hotspot.style.height = `${(HOTSPOT.height / ART.height) * 100}%`;
+function assetUrl(path) {
+  return `${ASSET_ROOT}/${path}`;
+}
+
+function slideRecord(number = session.slide) {
+  if (!currentDeck) return null;
+  return currentDeck.slides[number - 1] || null;
+}
 
 function slideFile(number) {
-  return `slides/h-${String(number).padStart(2, "0")}.png`;
+  const record = slideRecord(number);
+  if (!record || !currentDeck) return "";
+  const image = step > 0 && number === session.slide && step >= record.stepCount
+    ? record.finalImage
+    : record.baseImage;
+  return assetUrl(`decks/${currentDeck.id}/${image}`);
 }
 
 function cardNumber(slide) {
@@ -61,12 +74,29 @@ function cardNumber(slide) {
 }
 
 function maxStep(slide = session.slide) {
-  return revealsForSlide(slide).length;
+  const record = slideRecord(slide);
+  return record ? record.stepCount : 0;
+}
+
+function applyDeckChrome() {
+  if (!currentDeck) return;
+  const art = currentDeck.art || { width: 1100, height: 825 };
+  slideEl.style.aspectRatio = `${art.width} / ${art.height}`;
+  const spot = currentDeck.hotspot;
+  const showSpot = Boolean(spot && currentDeck.macros && currentDeck.macros.randomSlide);
+  hotspot.hidden = !showSpot;
+  if (!showSpot) return;
+  hotspot.style.left = `${(spot.x / art.width) * 100}%`;
+  hotspot.style.top = `${(spot.y / art.height) * 100}%`;
+  hotspot.style.width = `${(spot.width / art.width) * 100}%`;
+  hotspot.style.height = `${(spot.height / art.height) * 100}%`;
 }
 
 function indicatorText(slide = session.slide) {
+  if (!currentDeck) return "Deck";
   if (slide === 1) return "Cover";
-  return `Card ${cardNumber(slide)} of 20`;
+  const cards = currentDeck.cardCount || Math.max(0, currentDeck.slideCount - 1);
+  return `Card ${cardNumber(slide)} of ${cards}`;
 }
 
 function stepText() {
@@ -103,9 +133,12 @@ function writeStorage() {
 }
 
 function preload() {
-  for (let n = 1; n <= SLIDE_COUNT; n += 1) {
+  if (!currentDeck) return;
+  for (const record of currentDeck.slides) {
     const preloadImage = new Image();
-    preloadImage.src = slideFile(n);
+    preloadImage.src = assetUrl(`decks/${currentDeck.id}/${record.baseImage}`);
+    const finalImage = new Image();
+    finalImage.src = assetUrl(`decks/${currentDeck.id}/${record.finalImage}`);
   }
 }
 
@@ -157,34 +190,53 @@ function playWheel(ring, index) {
 }
 
 function buildRings() {
-  const reveals = revealsForSlide(session.slide);
   ringsEl.replaceChildren();
-  const half = REVEAL_STROKE / 2;
-  reveals.forEach((box, index) => {
-    const [x, y, w, h] = box;
-    const ring = document.createElement("div");
-    ring.className = "ring";
-    ring.dataset.step = String(index);
-    ring.style.left = `${((x - half) / ART.width) * 100}%`;
-    ring.style.top = `${((y - half) / ART.height) * 100}%`;
-    ring.style.width = `${((w + REVEAL_STROKE) / ART.width) * 100}%`;
-    ring.style.height = `${((h + REVEAL_STROKE) / ART.height) * 100}%`;
-    ringsEl.append(ring);
+  const record = slideRecord();
+  const art = (currentDeck && currentDeck.art) || { width: 1100, height: 825 };
+  if (!record) return;
+  record.steps.forEach((stepInfo, index) => {
+    for (const target of stepInfo.targets || []) {
+      if (!target.bbox) continue;
+      const [x, y, w, h] = target.bbox;
+      const pad = Math.max(4, target.strokeWidth || 0);
+      const ring = document.createElement("div");
+      ring.className = "ring reveal-crop";
+      ring.dataset.step = String(index);
+      ring.dataset.kind = target.presetClass || "entr";
+      ring.style.left = `${((x - pad) / art.width) * 100}%`;
+      ring.style.top = `${((y - pad) / art.height) * 100}%`;
+      ring.style.width = `${((w + pad * 2) / art.width) * 100}%`;
+      ring.style.height = `${((h + pad * 2) / art.height) * 100}%`;
+      ring.style.backgroundImage = `url("${assetUrl(`decks/${currentDeck.id}/${record.finalImage}`)}")`;
+      ring.style.backgroundSize = `${(art.width / (w + pad * 2)) * 100}% ${(art.height / (h + pad * 2)) * 100}%`;
+      ring.style.backgroundPosition = `${((x - pad) / (art.width - (w + pad * 2))) * 100}% ${((y - pad) / (art.height - (h + pad * 2))) * 100}%`;
+      ringsEl.append(ring);
+    }
   });
   builtForSlide = session.slide;
 }
 
 function renderRings() {
   if (builtForSlide !== session.slide) buildRings();
+  const record = slideRecord();
+  const complete = record && step >= record.stepCount && record.stepCount > 0;
   const rings = [...ringsEl.querySelectorAll(".ring")];
-  rings.forEach((ring, index) => {
-    const shown = index < step;
+  rings.forEach((ring) => {
+    const index = Number(ring.dataset.step);
+    const exiting = ring.dataset.kind === "exit";
+    const shown = !complete && (exiting ? index >= step : index < step);
     ring.classList.toggle("is-shown", shown);
     if (!shown || index !== playingIndex) clearMask(ring);
   });
 }
 
 function renderAnswer() {
+  const keyed = currentDeck && currentDeck.id === "algebra-1-asc-a1-2-c-linear-functions-tables-20-cards";
+  answerButton.hidden = !keyed;
+  if (!keyed) {
+    keyPanel.hidden = true;
+    return;
+  }
   const onCover = session.slide === 1;
   keyWhich.textContent = indicatorText();
   keyNote.hidden = !onCover;
@@ -210,8 +262,9 @@ function renderChrome() {
 function render() {
   const slide = session.slide;
   const src = slideFile(slide);
-  if (image.dataset.slide !== String(slide)) {
-    image.dataset.slide = String(slide);
+  const slideKey = `${currentDeck ? currentDeck.id : ""}:${slide}:${step >= maxStep(slide) && maxStep(slide) > 0 ? "final" : "base"}`;
+  if (image.dataset.slide !== slideKey) {
+    image.dataset.slide = slideKey;
     image.src = src;
   }
   image.alt = slide === 1
@@ -309,7 +362,8 @@ function advance() {
     announce(`${stepText()}.`);
     return;
   }
-  const next = session.slide >= SLIDE_COUNT ? 1 : session.slide + 1;
+  const slideCount = currentDeck ? currentDeck.slideCount : 1;
+  const next = session.slide >= slideCount ? 1 : session.slide + 1;
   showSlide(next, 0);
 }
 
@@ -328,7 +382,8 @@ function retreat() {
     announce(`${stepText()}.`);
     return;
   }
-  const prev = session.slide <= 1 ? SLIDE_COUNT : session.slide - 1;
+  const slideCount = currentDeck ? currentDeck.slideCount : 1;
+  const prev = session.slide <= 1 ? slideCount : session.slide - 1;
   showSlide(prev, maxStep(prev));
 }
 
@@ -494,14 +549,32 @@ slideEl.addEventListener("touchend", (event) => {
   else retreat();
 }, { passive: true });
 
-export function enterPresenter() {
+export async function enterPresenter(deckId) {
   presenting = true;
   stopAnimation();
+  deckReady = false;
+  const response = await fetch(assetUrl(`decks/${deckId}/deck.json`));
+  if (!response.ok) {
+    currentDeck = null;
+    image.alt = "Slides for this deck are not loaded yet.";
+    image.removeAttribute("src");
+    indicator.textContent = "Slides not loaded";
+    return;
+  }
+  currentDeck = await response.json();
+  deckReady = true;
+  session = createSession(Math.random, {
+    slideCount: currentDeck.slideCount,
+    excludeCover: !currentDeck.macros || currentDeck.macros.excludeCover !== false,
+  });
+  session.start();
+  applyDeckChrome();
   session.go(1);
   step = 0;
   answerOpen = false;
   idleHidden = false;
   pinnedHidden = false;
+  builtForSlide = 0;
   render();
   writeStorage();
   preload();

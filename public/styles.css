@@ -401,6 +401,27 @@ button, p { font: inherit; }
   cursor: pointer;
 }
 
+.deck-companions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 14px 12px;
+}
+
+.deck-companions a,
+.standalone a {
+  color: #0c5ea8;
+  font-weight: 700;
+}
+
+.standalone {
+  margin-top: 22px;
+  display: grid;
+  gap: 8px;
+}
+
+.standalone h2 { margin: 0; font-size: 1rem; }
+
 .category-dialog {
   position: fixed;
   inset: 0;

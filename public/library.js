@@ -1,5 +1,4 @@
 import {
-  DECKS,
   TAXONOMY,
   activeFilterCount,
   countFor,
@@ -7,6 +6,10 @@ import {
   emptyFilters,
   filterDecks,
 } from "./decks.js";
+
+const ASSET_ROOT = "/__cursor/assets";
+let DECKS = [];
+let COMPANIONS = [];
 import {
   addCategoryToDeck,
   approveRequest,
@@ -191,6 +194,21 @@ function renderFilters() {
     }
   }
   filterGroups.append(custom);
+
+  const progress = document.createElement("section");
+  progress.className = "filter-group";
+  const progressHeading = document.createElement("h2");
+  progressHeading.textContent = "Status";
+  progress.append(progressHeading);
+  const progressCount = decks.filter((deck) => deck.isInProgress).length;
+  renderFilterOption(
+    progress,
+    filters.categories.includes("In-progress"),
+    "In-progress",
+    progressCount,
+    () => toggleValue("categories", "In-progress"),
+  );
+  filterGroups.append(progress);
 }
 
 function renderPills() {
@@ -243,7 +261,8 @@ function renderGrid(decks) {
     const thumb = document.createElement("span");
     thumb.className = "deck-thumb";
     const image = document.createElement("img");
-    image.src = deck.cover;
+    image.src = deck.coverReady ? `${ASSET_ROOT}/${deck.cover}` : "";
+    image.hidden = !deck.coverReady;
     image.alt = "";
     image.width = 1100;
     image.height = 825;
@@ -271,6 +290,12 @@ function renderGrid(decks) {
       tags.append(chip);
     }
     body.append(teks, title, meta, tags);
+    if (!deck.assetsReady) {
+      const pending = document.createElement("span");
+      pending.className = "deck-meta";
+      pending.textContent = "Slides from a later upload are not loaded yet.";
+      body.append(pending);
+    }
     open.append(thumb, body);
 
     const custom = document.createElement("div");
@@ -291,7 +316,18 @@ function renderGrid(decks) {
     });
     custom.append(manage);
 
+    const companions = COMPANIONS.filter((item) => item.parentDeckIds.includes(deck.id));
+    const links = document.createElement("div");
+    links.className = "deck-companions";
+    for (const companion of companions) {
+      const link = document.createElement("a");
+      link.href = `${ASSET_ROOT}/${companion.pdfUrl}`;
+      link.download = companion.pdfUrl.split("/").pop();
+      link.textContent = `PDF: ${companion.title}`;
+      links.append(link);
+    }
     tile.append(open, custom);
+    if (companions.length) tile.append(links);
     grid.append(tile);
   }
 }
@@ -304,6 +340,7 @@ function renderLibrary() {
   renderFilters();
   renderPills();
   renderGrid(decks);
+  renderStandaloneCompanions();
   empty.hidden = decks.length !== 0;
   grid.hidden = decks.length === 0;
   filtersToggle.textContent = activeFilterCount(filters)
@@ -498,7 +535,7 @@ function launch(deckId) {
   presenter.hidden = false;
   document.body.classList.add("is-presenting");
   history.replaceState(null, "", `#/present/${deck.id}`);
-  enterPresenter();
+  enterPresenter(deck.id);
 }
 
 function route() {
@@ -508,6 +545,41 @@ function route() {
     return;
   }
   showLibrary();
+}
+
+async function loadCatalog() {
+  const response = await fetch("library-catalog.json");
+  const catalog = await response.json();
+  COMPANIONS = catalog.companions || [];
+  const checks = await Promise.all(catalog.decks.map(async (deck) => {
+    const cover = await fetch(`${ASSET_ROOT}/${deck.cover}`, { method: "HEAD" });
+    const data = await fetch(`${ASSET_ROOT}/${deck.dataUrl}`, { method: "HEAD" });
+    return { ...deck, coverReady: cover.ok, assetsReady: cover.ok && data.ok };
+  }));
+  DECKS = checks;
+}
+
+function renderStandaloneCompanions() {
+  let host = document.querySelector("#standalone-companions");
+  if (!host) {
+    host = document.createElement("section");
+    host.id = "standalone-companions";
+    host.className = "standalone";
+    grid.after(host);
+  }
+  host.replaceChildren();
+  const standalone = COMPANIONS.filter((item) => item.standalone);
+  if (!standalone.length) return;
+  const heading = document.createElement("h2");
+  heading.textContent = "Grade 5 companion PDFs";
+  host.append(heading);
+  for (const companion of standalone) {
+    const link = document.createElement("a");
+    link.href = `${ASSET_ROOT}/${companion.pdfUrl}`;
+    link.download = companion.pdfUrl.split("/").pop();
+    link.textContent = companion.title;
+    host.append(link);
+  }
 }
 
 categoryForm.addEventListener("submit", (event) => {
@@ -605,4 +677,7 @@ document.querySelector("#back-library-top").addEventListener("click", showLibrar
 window.addEventListener("hashchange", route);
 window.addEventListener("library:back", showLibrary);
 
-route();
+loadCatalog().then(route).catch((error) => {
+  resultCount.textContent = "The deck catalog could not be loaded.";
+  console.error(error);
+});
