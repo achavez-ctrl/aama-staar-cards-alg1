@@ -82,6 +82,7 @@ function applyDeckChrome() {
   if (!currentDeck) return;
   const art = currentDeck.art || { width: 1100, height: 825 };
   slideEl.style.aspectRatio = `${art.width} / ${art.height}`;
+  slideEl.style.width = `min(100cqw, calc(100cqh * ${art.width} / ${art.height}))`;
   const spot = currentDeck.hotspot;
   const showSpot = Boolean(spot && currentDeck.macros && currentDeck.macros.randomSlide);
   hotspot.hidden = !showSpot;
@@ -267,6 +268,9 @@ function render() {
     image.dataset.slide = slideKey;
     image.src = src;
   }
+  image.onerror = () => {
+    image.alt = "This slide image was not included in the prepared deck files.";
+  };
   image.alt = slide === 1
     ? "Cover slide. Big idea: linear, quadratic, and exponential relationships."
     : `Card ${cardNumber(slide)} of 20. Practice reading a linear function from a table. Answers appear one at a time.`;

@@ -293,7 +293,7 @@ function renderGrid(decks) {
     if (!deck.assetsReady) {
       const pending = document.createElement("span");
       pending.className = "deck-meta";
-      pending.textContent = "Slides from a later upload are not loaded yet.";
+      pending.textContent = "This deck file is not available.";
       body.append(pending);
     }
     open.append(thumb, body);
