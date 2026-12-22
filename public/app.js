@@ -125,7 +125,7 @@ function visibleSlides() {
 }
 
 function cardNumber(slide) {
-  const cards = visibleSlides().filter((item) => item !== 1);
+  const cards = visibleSlides().filter((item) => item !== openingSlide());
   const index = cards.indexOf(slide);
   return index >= 0 ? index + 1 : Math.max(1, slide - 1);
 }
@@ -150,10 +150,15 @@ function applyDeckChrome() {
   hotspot.style.height = `${(spot.height / art.height) * 100}%`;
 }
 
+function openingSlide() {
+  const visible = visibleSlides();
+  return visible.includes(1) ? 1 : (visible[0] || 1);
+}
+
 function indicatorText(slide = session.slide) {
   if (!currentDeck) return "Deck";
-  if (slide === 1) return "Cover";
-  const cards = visibleSlides().filter((item) => item !== 1).length || currentDeck.cardCount || Math.max(0, currentDeck.slideCount - 1);
+  if (slide === openingSlide()) return "Cover";
+  const cards = visibleSlides().filter((item) => item !== openingSlide()).length || currentDeck.cardCount || Math.max(0, currentDeck.slideCount - 1);
   return `Card ${cardNumber(slide)} of ${cards}`;
 }
 
@@ -338,7 +343,7 @@ function render() {
   image.onerror = () => {
     image.alt = "This slide image was not included in the prepared deck files.";
   };
-  image.alt = slide === 1
+  image.alt = slide === openingSlide()
     ? `${currentDeck ? currentDeck.title : "Cover"} cover slide.`
     : `Card ${cardNumber(slide)}. Answers appear one at a time.`;
   renderActions();
@@ -533,7 +538,7 @@ slideEl.addEventListener("click", (event) => {
 });
 document.querySelector("#prev").addEventListener("click", retreat);
 document.querySelector("#next").addEventListener("click", advance);
-document.querySelector("#cover").addEventListener("click", () => showSlide(1, 0));
+document.querySelector("#cover").addEventListener("click", () => showSlide(openingSlide(), 0));
 revealStepButton.addEventListener("click", revealNextAnswer);
 resetCardButton.addEventListener("click", resetCard);
 answerButton.addEventListener("click", () => setAnswer(!answerOpen));
@@ -575,7 +580,7 @@ window.addEventListener("keydown", (event) => {
     toggleFullscreen();
   } else if (event.key === "Home") {
     event.preventDefault();
-    showSlide(1, 0);
+    showSlide(openingSlide(), 0);
   }
 });
 
@@ -750,7 +755,7 @@ export async function enterPresenter(deckId) {
   });
   session.start();
   applyDeckChrome();
-  session.go(visibleSlides()[0] || 1);
+  session.go(openingSlide());
   step = 0;
   answerOpen = false;
   idleHidden = false;
